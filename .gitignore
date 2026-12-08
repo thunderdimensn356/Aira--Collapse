@@ -4,3 +4,15 @@ plugins/
 .gradle/
 local.properties
 *.log
+
+# Local build output
+build/
+build-error.txt
+
+# Local backups
+backups/
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
