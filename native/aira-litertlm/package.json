@@ -1,5 +1,5 @@
 {
-  "name": "aira-litertlm",
+  "name": "com.aira.litertlm",
   "version": "1.0.0",
   "description": "Native LiteRT-LM integration for AIRA",
   "cordova": {

@@ -12,12 +12,12 @@
     "cordova": "13.0.0",
     "cordova-android": "15.1.0"
   },
-  "dependencies": {
-    "aira-litertlm": "file:native/aira-litertlm"
-  },
   "cordova": {
     "plugins": {
       "com.aira.litertlm": {}
     }
+  },
+  "dependencies": {
+    "com.aira.litertlm": "file:native/aira-litertlm"
   }
 }
