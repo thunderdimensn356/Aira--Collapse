@@ -1,8 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<widget id="com.aira.collaps"
-        version="1.0.0"
-        xmlns="http://www.w3.org/ns/widgets"
-        xmlns:cdv="http://cordova.apache.org/ns/1.0">
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.aira.collaps" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
     <name>AIRA</name>
     <description>AIRA local-first assistant</description>
     <author email="developer@aira.local">AIRA</author>
@@ -17,5 +14,4 @@
     <preference name="GradlePluginKotlinEnabled" value="true" />
     <preference name="GradlePluginKotlinVersion" value="2.2.21" />
     <preference name="GradlePluginKotlinCodeStyle" value="official" />
-    <plugin name="com.aira.litertlm" spec="./native/aira-litertlm" />
 </widget>

@@ -275,23 +275,21 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
             generating = true
 
             try {
-                activeConversation.sendMessageStream(
+                activeConversation.sendMessageAsync(
                     text,
                     object : MessageCallback {
 
                         override fun onMessage(message: Message) {
-                            if (message.finishReason == null) {
-                                val chunk = message.toString()
+                            val chunk = message.toString()
 
-                                if (chunk.isNotEmpty()) {
-                                    val result = PluginResult(
-                                        PluginResult.Status.OK,
-                                        chunk
-                                    )
+                            if (chunk.isNotEmpty()) {
+                                val result = PluginResult(
+                                    PluginResult.Status.OK,
+                                    chunk
+                                )
 
-                                    result.keepCallback = true
-                                    callback.sendPluginResult(result)
-                                }
+                                result.keepCallback = true
+                                callback.sendPluginResult(result)
                             }
                         }
 
