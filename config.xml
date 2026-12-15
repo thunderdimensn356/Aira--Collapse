@@ -1,24 +1,17 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <widget id="com.aira.collaps"
         version="1.0.0"
         xmlns="http://www.w3.org/ns/widgets"
         xmlns:cdv="http://cordova.apache.org/ns/1.0">
-
     <name>AIRA</name>
-
-    <description>
-        AIRA COLLAPS personal AI assistant.
-    </description>
-
-    <author email="dev@cordova.apache.org" href="https://cordova.apache.org">
-        AIRA COLLAPS
-    </author>
-
+    <description>AIRA local-first assistant</description>
+    <author email="developer@aira.local">AIRA</author>
     <content src="index.html" />
-
-    <access origin="https://generativelanguage.googleapis.com" />
-
-    <allow-intent href="http://*/*" />
-    <allow-intent href="https://*/*" />
-
+    <access origin="*" />
+    <allow-navigation href="*" />
+    <preference name="AndroidXEnabled" value="true" />
+    <preference name="Orientation" value="portrait" />
+    <preference name="Fullscreen" value="false" />
+    <preference name="StatusBarBackgroundColor" value="#ffffff" />
+    <preference name="StatusBarStyle" value="default" />
 </widget>

@@ -5,53 +5,47 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   build:
+    name: Build AIRA Debug APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Android SDK
-        run: |
-          test -n "$ANDROID_HOME"
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)
-          test -n "$SDKMANAGER"
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platforms;android-36" "build-tools;36.0.0"
+        uses: android-actions/setup-android@v3
 
-      - name: Install Cordova CLI
-        run: npm install --global cordova@13.0.0
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install project dependencies
         run: npm ci
 
       - name: Add Android platform
-        run: cordova platform add android@15.1.0
+        run: npx cordova platform add android@15.1.0 --nosave
 
-      - name: Build APK
-        run: cordova build android --debug
+      - name: Build Debug APK
+        run: npx cordova build android --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AIRA-APK-1
-          path: platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          name: AIRA-debug-apk
+          path: platforms/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

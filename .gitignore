@@ -5,14 +5,19 @@ plugins/
 local.properties
 *.log
 
-# Local build output
+# Build output
 build/
+*.apk
+*.aab
 build-error.txt
 
-# Local backups
+# Backups
 backups/
 
 # Secrets and environment files
 .env
 .env.*
 !.env.example
+
+# OS files
+.DS_Store

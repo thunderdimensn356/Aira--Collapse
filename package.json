@@ -1,23 +1,15 @@
 {
-  "name": "com.aira.collaps",
+  "name": "aira-collapse",
   "displayName": "AIRA",
   "version": "1.0.0",
-  "description": "A sample Apache Cordova application that responds to the deviceready event.",
-  "main": "index.js",
+  "description": "AIRA local-first assistant shell",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "prepare:android": "cordova platform add android",
+    "build:android": "cordova build android"
   },
-  "keywords": [
-    "ecosystem:cordova"
-  ],
-  "author": "Apache Cordova Team",
-  "license": "Apache-2.0",
-  "dependencies": {
+  "devDependencies": {
+    "cordova": "13.0.0",
     "cordova-android": "15.1.0"
-  },
-  "cordova": {
-    "platforms": [
-      "android"
-    ]
   }
 }

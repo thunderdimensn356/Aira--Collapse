@@ -1,81 +1,139 @@
-"use strict";
+(function () {
+  const input = document.getElementById('chat-input');
+  const send = document.getElementById('send-btn');
+  const messages = document.getElementById('chat-messages');
 
-const AIRAChat = {
-    messages: [],
-    busy: false,
+  if (!input || !send || !messages) return;
 
-    init() {
-        this.input = document.getElementById("chatInput");
-        this.sendButton = document.getElementById("sendButton");
-        this.container = document.getElementById("chatMessages");
+  const GREETING = "Hi! I'm Aira.";
+  const demoReply =
+    'My interface is working. The local AI brain is still under development.';
+  const TYPE_SPEED = 24;
 
-        if (!this.input || !this.sendButton || !this.container) {
-            console.error("AIRA Chat elements not found.");
-            return;
-        }
+  let busy = false;
 
-        this.sendButton.addEventListener("click", () => this.send());
+  function scrollBottom() {
+    messages.scrollTop = messages.scrollHeight;
+  }
 
-        this.input.addEventListener("keydown", (event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                this.send();
-            }
-        });
-    },
+  function addUserMessage(text) {
+    const row = document.createElement('div');
+    row.className = 'chat-message user-message';
 
-    async send() {
-        if (this.busy) return;
+    const box = document.createElement('div');
+    box.className = 'user-message-box';
 
-        const message = this.input.value.trim();
-        if (!message) return;
+    const arrow = document.createElement('span');
+    arrow.className = 'arrow';
+    arrow.textContent = '>';
 
-        if (!window.AIRAGemini || !AIRAGemini.hasApiKey()) {
-            this.addMessage(
-                "aira",
-                "Gemini API is not configured. Open Settings and add your API key."
-            );
-            return;
-        }
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
 
-        this.addMessage("user", message);
-        this.input.value = "";
-        this.busy = true;
-        this.sendButton.disabled = true;
+    box.append(arrow, paragraph);
 
-        const typing = this.addMessage("aira", "AIRA is thinking...");
+    row.appendChild(box);
+    messages.appendChild(row);
+    scrollBottom();
+  }
 
-        try {
-            const reply = await AIRAGemini.sendMessage(message);
-            typing.textContent = reply;
-            this.messages.push({ sender: "aira", text: reply });
-        } catch (error) {
-            console.error("AIRA chat error:", error);
+  function addTyping() {
+    const row = document.createElement('div');
+    row.className = 'chat-message ai-message typing-message';
 
-            typing.textContent =
-                "I couldn't get a response. Check your connection and API settings, then try again.";
-        } finally {
-            this.busy = false;
-            this.sendButton.disabled = false;
-            this.input.focus();
-            this.container.scrollTop = this.container.scrollHeight;
-        }
-    },
+    const label = document.createElement('small');
+    label.textContent = 'AIRA · PROCESSING';
 
-    addMessage(sender, text) {
-        const bubble = document.createElement("div");
-        bubble.className = "chat-message " + sender;
-        bubble.textContent = text;
-
-        this.container.appendChild(bubble);
-        this.container.scrollTop = this.container.scrollHeight;
-
-        this.messages.push({ sender, text });
-
-        return bubble;
+    const dots = document.createElement('div');
+    dots.className = 'typing-dots';
+    for (let i = 0; i < 3; i++) {
+      dots.appendChild(document.createElement('span'));
     }
-};
 
-document.addEventListener("DOMContentLoaded", () => {
-    AIRAChat.init();
-});
+    row.append(label, dots);
+    messages.appendChild(row);
+    scrollBottom();
+
+    return row;
+  }
+
+  function addAIMessage() {
+    const row = document.createElement('div');
+    row.className = 'chat-message ai-message';
+
+    const label = document.createElement('small');
+    label.textContent = 'AIRA';
+
+    const paragraph = document.createElement('p');
+    paragraph.className = 'ai-response-text';
+
+    const cursor = document.createElement('span');
+    cursor.className = 'term-cursor';
+
+    row.append(label, paragraph);
+    messages.appendChild(row);
+    scrollBottom();
+
+    return { paragraph, cursor };
+  }
+
+  function typeText(target, text) {
+    return new Promise(resolve => {
+      let index = 0;
+      target.paragraph.appendChild(target.cursor);
+
+      function next() {
+        if (index >= text.length) {
+          target.cursor.remove();
+          resolve();
+          return;
+        }
+
+        target.cursor.before(text[index++]);
+        scrollBottom();
+        setTimeout(next, TYPE_SPEED);
+      }
+
+      next();
+    });
+  }
+
+  async function sendMessage() {
+    const value = input.value.trim();
+    if (!value || busy) return;
+
+    busy = true;
+    send.disabled = true;
+
+    addUserMessage(value);
+    input.value = '';
+
+    const typing = addTyping();
+    await new Promise(resolve => setTimeout(resolve, 850));
+    typing.remove();
+
+    await typeText(addAIMessage(), demoReply);
+
+    busy = false;
+    send.disabled = false;
+    input.focus();
+  }
+
+  async function greet() {
+    busy = true;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await typeText(addAIMessage(), GREETING);
+    busy = false;
+  }
+
+  send.addEventListener('click', sendMessage);
+
+  input.addEventListener('keydown', event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  greet();
+})();
