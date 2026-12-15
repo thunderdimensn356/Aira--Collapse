@@ -14,4 +14,7 @@
     <preference name="Fullscreen" value="false" />
     <preference name="StatusBarBackgroundColor" value="#ffffff" />
     <preference name="StatusBarStyle" value="default" />
+    <preference name="GradlePluginKotlinEnabled" value="true" />
+    <preference name="GradlePluginKotlinVersion" value="2.2.21" />
+    <preference name="GradlePluginKotlinCodeStyle" value="official" />
 </widget>

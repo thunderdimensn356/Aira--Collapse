@@ -1,0 +1,11 @@
+{
+  "name": "aira-litertlm",
+  "version": "1.0.0",
+  "description": "Native LiteRT-LM integration for AIRA",
+  "cordova": {
+    "id": "com.aira.litertlm",
+    "platforms": [
+      "android"
+    ]
+  }
+}
