@@ -136,24 +136,31 @@
       });
     }
 
-    function generateResponse(prompt, target, typing) {
+    function generateResponse(prompt, target, typing, activity) {
       return new Promise((resolve, reject) => {
         let completed = false;
+        const stream = window.AiraFormatter
+          ? window.AiraFormatter.createStream(target)
+          : null;
 
         AiraLiteRTLM.sendMessage(
           prompt,
           function (chunk) {
             if (chunk === "") {
               completed = true;
+              if (stream) stream.finish();
+              if (activity) activity.setStage("completed", "response ready");
               typing.remove();
               resolve();
               return;
             }
 
             if (chunk !== null && chunk !== undefined) {
-              target.appendChild(
-                document.createTextNode(String(chunk))
-              );
+              if (stream) {
+                stream.append(chunk);
+              } else {
+                target.appendChild(document.createTextNode(String(chunk)));
+              }
               scrollBottom();
             }
           },
@@ -178,12 +185,42 @@
       input.value = "";
 
       const typing = addTyping();
+      const activity = window.AiraFormatter
+        ? window.AiraFormatter.createActivity(typing)
+        : null;
+      let researchResults = [];
 
       try {
         await initializeModel();
 
+        let modelPrompt = value;
+
+        if (
+          window.AiraResearch &&
+          window.AiraResearch.requiresWeb(value)
+        ) {
+          const status = typing.querySelector("small");
+          if (status) status.textContent = "AIRA · SEARCHING WEB";
+          if (activity) activity.setStage("searching", value);
+
+          const research = await window.AiraResearch.research(value);
+          researchResults = research.results || [];
+          if (activity) activity.setStage("received", researchResults.length + " results");
+
+          modelPrompt = window.AiraResearch.buildPrompt(value, research);
+
+          if (status) status.textContent = "AIRA · ANALYZING SOURCES";
+          if (activity) activity.setStage("analyzing");
+        }
+
         const response = addAIMessage();
-        await generateResponse(value, response, typing);
+        if (activity && researchResults.length) {
+          activity.setStage("generating", "Gemma 3 1B");
+        }
+        await generateResponse(modelPrompt, response, typing, activity);
+        if (researchResults.length && window.AiraFormatter) {
+          window.AiraFormatter.renderSources(response, researchResults);
+        }
 
       } catch (error) {
         typing.remove();

@@ -63,8 +63,9 @@ class AiraWebEnginePlugin : CordovaPlugin() {
 
         val uri = URI(value).normalize()
 
-        if (!uri.scheme.equals("https", ignoreCase = true)) {
-            throw Exception("Only HTTPS URLs are supported.")
+        if (!uri.isAbsolute ||
+            !uri.scheme.equals("https", ignoreCase = true)) {
+            throw Exception("Only absolute HTTPS URLs are supported.")
         }
 
         if (uri.userInfo != null) {
@@ -74,19 +75,22 @@ class AiraWebEnginePlugin : CordovaPlugin() {
         val host = uri.host
             ?: throw Exception("Invalid URL hostname.")
 
-        if (
-            host.equals("localhost", true) ||
-            host.endsWith(".localhost", true) ||
-            host.endsWith(".local", true) ||
-            host.endsWith(".internal", true)
-        ) {
-            throw Exception("Local network destinations are blocked.")
+        if (!host.equals("www.bing.com", ignoreCase = true)) {
+            throw Exception("This Web Engine currently allows only the configured search provider.")
+        }
+
+        if (uri.port != -1 && uri.port != 443) {
+            throw Exception("Non-standard HTTPS ports are blocked.")
+        }
+
+        if (uri.rawQuery == null || uri.rawFragment != null) {
+            throw Exception("Invalid search URL.")
         }
 
         val addresses = InetAddress.getAllByName(host)
 
         if (addresses.isEmpty()) {
-            throw Exception("Hostname could not be resolved.")
+            throw Exception("Search provider hostname could not be resolved.")
         }
 
         for (address in addresses) {
@@ -130,7 +134,7 @@ class AiraWebEnginePlugin : CordovaPlugin() {
 
                 connection.setRequestProperty(
                     "Accept",
-                    "text/html,application/xhtml+xml"
+                    "text/html,application/xhtml+xml,application/rss+xml,application/xml,text/xml"
                 )
 
                 val status = connection.responseCode
@@ -208,11 +212,8 @@ class AiraWebEnginePlugin : CordovaPlugin() {
                         }
                     } ?: Charsets.UTF_8
 
-                val html = if (isHtml) {
-                    String(bytes.toByteArray(), charset)
-                } else {
-                    ""
-                }
+                val body = String(bytes.toByteArray(), charset)
+                val html = if (isHtml) body else ""
 
                 return JSONObject().apply {
                     put("requestedUrl", originalUrl)
@@ -221,6 +222,7 @@ class AiraWebEnginePlugin : CordovaPlugin() {
                     put("contentType", contentType)
                     put("isHtml", isHtml)
                     put("html", html)
+                    put("body", body)
                     put("responseBytes", bytes.size())
                     put("redirects", redirectCount)
                 }
