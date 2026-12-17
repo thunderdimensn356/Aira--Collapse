@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin
+    xmlns="http://apache.org/cordova/ns/plugins/1.0"
+    id="com.aira.webengine"
+    version="1.0.0">
+
+    <name>AIRAWebEngine</name>
+
+    <description>
+        Independent native web retrieval engine for AIRA.
+    </description>
+
+    <js-module
+        src="www/aira-webengine.js"
+        name="AiraWeb">
+
+        <clobbers target="AiraWeb" />
+    </js-module>
+
+    <platform name="android">
+
+        <config-file
+            target="res/xml/config.xml"
+            parent="/*">
+
+            <feature name="AiraWeb">
+                <param
+                    name="android-package"
+                    value="com.aira.webengine.AiraWebEnginePlugin" />
+            </feature>
+
+        </config-file>
+
+        <source-file
+            src="src/android/AiraWebEnginePlugin.kt"
+            target-dir="java/com/aira/webengine" />
+
+    </platform>
+</plugin>

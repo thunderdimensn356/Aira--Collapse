@@ -44,6 +44,12 @@ jobs:
       - name: Add Android platform
         run: npx cordova platform add android@15.1.0 --nosave
 
+      - name: Verify AIRA plugins
+        run: |
+          npx cordova plugin ls
+          grep -q 'com.aira.webengine.AiraWeb' platforms/android/platform_www/cordova_plugins.js
+          grep -q 'com.aira.litertlm' platforms/android/platform_www/cordova_plugins.js
+
       - name: Build Debug APK
         run: npx cordova build android --debug
 

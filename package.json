@@ -14,10 +14,12 @@
   },
   "cordova": {
     "plugins": {
-      "com.aira.litertlm": {}
+      "com.aira.litertlm": {},
+      "com.aira.webengine": {}
     }
   },
   "dependencies": {
-    "com.aira.litertlm": "file:native/aira-litertlm"
+    "com.aira.litertlm": "file:native/aira-litertlm",
+    "com.aira.webengine": "file:native/aira-webengine"
   }
 }

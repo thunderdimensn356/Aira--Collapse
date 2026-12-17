@@ -1,0 +1,9 @@
+{
+  "name": "com.aira.webengine",
+  "version": "1.0.0",
+  "description": "Native web retrieval engine for AIRA",
+  "cordova": {
+    "id": "com.aira.webengine",
+    "platforms": ["android"]
+  }
+}
