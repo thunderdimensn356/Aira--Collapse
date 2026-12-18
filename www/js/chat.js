@@ -207,7 +207,14 @@
           researchResults = research.results || [];
           if (activity) activity.setStage("received", researchResults.length + " results");
 
-          modelPrompt = window.AiraResearch.buildPrompt(value, research);
+          if (!window.AiraResponseComposer) {
+            throw new Error("AIRA Response Composer is unavailable.");
+          }
+
+          modelPrompt = window.AiraResponseComposer.buildPrompt(
+            value,
+            research
+          );
 
           if (status) status.textContent = "AIRA · ANALYZING SOURCES";
           if (activity) activity.setStage("analyzing");

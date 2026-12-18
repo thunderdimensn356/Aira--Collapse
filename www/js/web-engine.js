@@ -55,10 +55,15 @@
           item.querySelector("description")?.textContent
         );
 
+        const publishedAt = cleanText(
+          item.querySelector("pubDate")?.textContent
+        );
+
         return {
           title,
           url,
-          snippet: snippet.slice(0, MAX_SNIPPET)
+          snippet: snippet.slice(0, MAX_SNIPPET),
+          publishedAt
         };
       })
       .filter(result => {
