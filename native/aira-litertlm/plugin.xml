@@ -35,7 +35,7 @@
             src="src/android/AiraLiteRTLMPlugin.kt"
             target-dir="java/com/aira/litertlm" />
 
-        <framework src="com.google.ai.edge.litertlm:litertlm-android:0.16.1" />
+        <framework src="com.google.ai.edge.litertlm:litertlm-android:0.20.1" />
 
     </platform>
 </plugin>
