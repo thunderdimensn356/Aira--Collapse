@@ -46,7 +46,7 @@ jobs:
 
       - name: Configure LiteRT-LM Jetifier bypass
         run: |
-          echo 'android.jetifier.ignorelist=litertlm-android-0\.20\.1\.aar' >> platforms/android/gradle.properties
+          printf '\n%s\n' 'android.jetifier.ignorelist=litertlm-android-0\.20\.1\.aar' >> platforms/android/gradle.properties
           echo "===== JETIFIER CONFIGURATION ====="
           tail -n 5 platforms/android/gradle.properties
 
