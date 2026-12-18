@@ -44,6 +44,12 @@ jobs:
       - name: Add Android platform
         run: npx cordova platform add android@15.1.0 --nosave
 
+      - name: Configure LiteRT-LM Jetifier bypass
+        run: |
+          echo 'android.jetifier.ignorelist=litertlm-android-0\.20\.1\.aar' >> platforms/android/gradle.properties
+          echo "===== JETIFIER CONFIGURATION ====="
+          tail -n 5 platforms/android/gradle.properties
+
       - name: Verify AIRA plugins
         run: |
           npx cordova plugin ls
