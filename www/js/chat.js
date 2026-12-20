@@ -136,39 +136,201 @@
       });
     }
 
+    function findRepetitionCutoff(text) {
+      const seenSentences = new Map();
+      const sentencePattern = /[^.!?।\n]+[.!?।]+/gu;
+      let match;
+
+      while ((match = sentencePattern.exec(text)) !== null) {
+        const normalized = match[0]
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, " ")
+          .trim();
+
+        if (normalized.length < 24) continue;
+
+        const count = seenSentences.get(normalized) || 0;
+        seenSentences.set(normalized, count + 1);
+
+        if (count >= 2) return match.index;
+      }
+
+      const tokens = [];
+      const tokenPattern = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
+
+      while ((match = tokenPattern.exec(text)) !== null) {
+        tokens.push({
+          word: match[0].toLowerCase(),
+          index: match.index,
+          end: match.index + match[0].length
+        });
+      }
+
+      const words = tokens.map(token => token.word);
+
+      for (let start = 0; start < words.length - 11; start++) {
+        const maxSize = Math.min(12, Math.floor((words.length - start) / 3));
+
+        for (let size = maxSize; size >= 4; size--) {
+          const first = words.slice(start, start + size).join(" ");
+          const second = words.slice(start + size, start + size * 2).join(" ");
+          const third = words.slice(start + size * 2, start + size * 3).join(" ");
+
+          if (first !== second || second !== third) continue;
+          if (first.length < 24) continue;
+
+          return tokens[start + size].index;
+        }
+      }
+
+      return -1;
+    }
+
     function generateResponse(prompt, target, typing, activity) {
       return new Promise((resolve, reject) => {
         let completed = false;
+        let repetitionStopped = false;
+        let generatedText = "";
+        let cancellationError = null;
+
         const stream = window.AiraFormatter
           ? window.AiraFormatter.createStream(target)
           : null;
 
-        AiraLiteRTLM.sendMessage(
-          prompt,
-          function (chunk) {
-            if (chunk === "") {
+        function clearResponse() {
+          if (stream) stream.finish();
+          target.textContent = "";
+        }
+
+        function finishCancelled() {
+          if (completed) return;
+
+          completed = true;
+          clearResponse();
+          typing.remove();
+
+          if (activity) {
+            activity.setStage("cancelled", "repetition detected");
+          }
+
+          resolve("cancelled");
+        }
+
+        function finishResponse() {
+          if (completed) return;
+
+          if (repetitionStopped) {
+            if (cancellationError) {
               completed = true;
-              if (stream) stream.finish();
-              if (activity) activity.setStage("completed", "response ready");
+              clearResponse();
               typing.remove();
-              resolve();
+              reject("Generation cancellation failed: " + cancellationError);
               return;
             }
 
-            if (chunk !== null && chunk !== undefined) {
-              if (stream) {
-                stream.append(chunk);
-              } else {
-                target.appendChild(document.createTextNode(String(chunk)));
+            finishCancelled();
+            return;
+          }
+
+          completed = true;
+
+          if (stream) stream.finish();
+
+          if (activity) {
+            activity.setStage("completed", "response ready");
+          }
+
+          typing.remove();
+          resolve("completed");
+        }
+
+        AiraLiteRTLM.sendMessage(
+          prompt,
+          function (chunk) {
+            if (completed) return;
+
+            if (repetitionStopped) {
+              if (chunk === "") {
+                finishResponse();
               }
-              scrollBottom();
+              return;
             }
+
+            if (chunk === "") {
+              finishResponse();
+              return;
+            }
+
+            if (chunk === null || chunk === undefined) return;
+
+            const nextText = generatedText + String(chunk);
+            const cutoff = findRepetitionCutoff(nextText);
+
+            if (cutoff >= 0) {
+              repetitionStopped = true;
+              generatedText = "";
+
+              clearResponse();
+
+              const status = typing.querySelector("small");
+              if (status) {
+                status.textContent = "AIRA · REPETITION DETECTED · CANCELLING";
+              }
+
+              if (activity) {
+                activity.setStage("generating", "cancelling repeated response");
+              }
+
+              scrollBottom();
+
+              AiraLiteRTLM.cancelGeneration(
+                function () {},
+                function (error) {
+                  cancellationError = String(
+                    error || "Native cancellation request failed."
+                  );
+                }
+              );
+
+              return;
+            }
+
+            generatedText = nextText;
+
+            if (stream) {
+              stream.append(chunk);
+            } else {
+              target.appendChild(
+                document.createTextNode(String(chunk))
+              );
+            }
+
+            scrollBottom();
           },
           function (error) {
-            if (!completed) {
-              typing.remove();
-              reject(String(error || "Generation failed."));
+            if (completed) return;
+
+            if (
+              repetitionStopped &&
+              String(error) === "AIRA_GENERATION_CANCELLED"
+            ) {
+              finishCancelled();
+              return;
             }
+
+            completed = true;
+            typing.remove();
+
+            if (repetitionStopped) {
+              clearResponse();
+              reject(
+                cancellationError ||
+                String(error || "Native generation cancellation failed.")
+              );
+              return;
+            }
+
+            reject(String(error || "Generation failed."));
           }
         );
       });
@@ -224,8 +386,18 @@
         if (activity && researchResults.length) {
           activity.setStage("generating", "Gemma 3 1B");
         }
-        await generateResponse(modelPrompt, response, typing, activity);
-        if (researchResults.length && window.AiraFormatter) {
+        const generationStatus = await generateResponse(
+          modelPrompt,
+          response,
+          typing,
+          activity
+        );
+
+        if (
+          generationStatus === "completed" &&
+          researchResults.length &&
+          window.AiraFormatter
+        ) {
           window.AiraFormatter.renderSources(response, researchResults);
         }
 

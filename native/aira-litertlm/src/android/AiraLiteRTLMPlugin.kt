@@ -22,6 +22,7 @@ import com.google.ai.edge.litertlm.MessageCallback
 
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 class AiraLiteRTLMPlugin : CordovaPlugin() {
 
@@ -34,11 +35,12 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
     private val executor = Executors.newSingleThreadExecutor()
 
     private var engine: Engine? = null
-    private var conversation: Conversation? = null
+    @Volatile private var conversation: Conversation? = null
 
     private var selectedModelPath: String? = null
     private var selectingCallback: CallbackContext? = null
-    private var generating = false
+    @Volatile private var generating = false
+    @Volatile private var cancelRequested = false
 
     override fun execute(
         action: String,
@@ -67,6 +69,11 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
                     sendMessage(message, callbackContext)
                 }
 
+                return true
+            }
+
+            "cancelGeneration" -> {
+                cancelGeneration(callbackContext)
                 return true
             }
 
@@ -225,14 +232,7 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
 
                 newEngine.initialize()
 
-                val newConversation = newEngine.createConversation(
-                    ConversationConfig(
-                        systemInstruction = Contents.of(
-                            "You are AIRA, a helpful AI assistant. " +
-                            "Give accurate, clear and concise answers."
-                        )
-                    )
-                )
+                val newConversation = createConversation(newEngine)
 
                 engine = newEngine
                 conversation = newConversation
@@ -253,16 +253,59 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
         }
     }
 
+    private fun createConversation(activeEngine: Engine): Conversation {
+        return activeEngine.createConversation(
+            ConversationConfig(
+                systemInstruction = Contents.of(
+                    "You are AIRA, a helpful AI assistant. " +
+                    "Give accurate, clear and concise answers."
+                )
+            )
+        )
+    }
+
+    private fun cancelGeneration(callback: CallbackContext) {
+        val requestedConversation = conversation
+
+        if (!generating || requestedConversation == null) {
+            callback.success("No active generation.")
+            return
+        }
+
+        cancelRequested = true
+
+        executor.execute {
+            try {
+                if (
+                    generating &&
+                    cancelRequested &&
+                    conversation === requestedConversation
+                ) {
+                    requestedConversation.cancelProcess()
+                }
+
+                callback.success("Generation cancellation requested.")
+            } catch (e: Exception) {
+                if (conversation === requestedConversation) {
+                    cancelRequested = false
+                }
+
+                callback.error(
+                    e.message ?: "Could not cancel generation."
+                )
+            }
+        }
+    }
+
     private fun sendMessage(
         text: String,
         callback: CallbackContext
     ) {
-
         executor.execute {
-
             val activeConversation = conversation
+            val activeEngine = engine
 
-            if (activeConversation == null) {
+            if (activeConversation == null || activeEngine == null) {
                 callback.error("Initialize the model first.")
                 return@execute
             }
@@ -273,52 +316,81 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
             }
 
             generating = true
+            cancelRequested = false
+
+            val terminal = AtomicBoolean(false)
+
+            fun finishGeneration(error: Throwable? = null) {
+                if (!terminal.compareAndSet(false, true)) return
+
+                executor.execute {
+                    if (cancelRequested) {
+                        try {
+                            activeConversation.close()
+
+                            val freshConversation = createConversation(activeEngine)
+                            conversation = freshConversation
+
+                            generating = false
+                            cancelRequested = false
+
+                            callback.error("AIRA_GENERATION_CANCELLED")
+                        } catch (e: Exception) {
+                            generating = false
+                            cancelRequested = false
+                            callback.error(
+                                "Cancellation reset failed: " +
+                                (e.message ?: "Unknown error")
+                            )
+                        }
+                    } else {
+                        generating = false
+
+                        if (error != null) {
+                            callback.error(
+                                error.message ?: "Generation failed."
+                            )
+                        } else {
+                            val result = PluginResult(
+                                PluginResult.Status.OK,
+                                ""
+                            )
+                            result.keepCallback = false
+                            callback.sendPluginResult(result)
+                        }
+                    }
+                }
+            }
 
             try {
                 activeConversation.sendMessageAsync(
                     text,
                     object : MessageCallback {
-
                         override fun onMessage(message: Message) {
-                            val chunk = message.toString()
+                            if (cancelRequested || terminal.get()) return
 
+                            val chunk = message.toString()
                             if (chunk.isNotEmpty()) {
                                 val result = PluginResult(
                                     PluginResult.Status.OK,
                                     chunk
                                 )
-
                                 result.keepCallback = true
                                 callback.sendPluginResult(result)
                             }
                         }
 
                         override fun onDone() {
-                            generating = false
-
-                            val result = PluginResult(
-                                PluginResult.Status.OK,
-                                ""
-                            )
-
-                            result.keepCallback = false
-                            callback.sendPluginResult(result)
+                            finishGeneration()
                         }
 
                         override fun onError(throwable: Throwable) {
-                            generating = false
-                            callback.error(
-                                throwable.message ?: "Generation failed."
-                            )
+                            finishGeneration(throwable)
                         }
                     }
                 )
-
             } catch (e: Exception) {
-                generating = false
-                callback.error(
-                    e.message ?: "Could not generate response."
-                )
+                finishGeneration(e)
             }
         }
     }
