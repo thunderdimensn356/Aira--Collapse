@@ -1,0 +1,95 @@
+name: AIRA PRoot ARM64 Prototype Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-proot-arm64:
+    name: Build Android ARM64 PRoot libraries
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Android PRoot build scripts
+        uses: actions/checkout@v4
+        with:
+          repository: green-green-avk/build-proot-android
+          ref: 01f83b8841358450c78333d1b33ab30d4943bec4
+          path: proot-build
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install pinned Android NDK
+        working-directory: proot-build
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install "ndk;23.2.8568313"
+          test -x "$ANDROID_HOME/ndk/23.2.8568313/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar"
+
+      - name: Configure ARM64-only build
+        working-directory: proot-build
+        run: |
+          set -euo pipefail
+          sed -i "s|^ARCHS=.*|ARCHS='aarch64'|" config
+          sed -i "s|^NDK=.*|NDK=\"${ANDROID_HOME}/ndk/23.2.8568313\"|" config
+
+          echo "===== PINNED BUILD CONFIG ====="
+          grep -E '^(PROOT_V|TALLOC_V|ARCHS|NDK)=' config
+
+      - name: Build PRoot and Android APK-native binaries
+        working-directory: proot-build
+        run: |
+          set -euo pipefail
+          ./get-talloc.sh
+          ./get-proot.sh
+          ./make-talloc-static.sh
+          ./make-proot-for-apk.sh
+
+          BIN="build/root-aarch64/root-apk/bin"
+          test -d "$BIN"
+          test -x "$BIN/libproot.so"
+          test -x "$BIN/libproot-userland.so"
+          test -f "$BIN/libproot-loader.so"
+
+          echo "===== OUTPUT FILES ====="
+          find "$BIN" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+
+          echo "===== ELF HEADER ====="
+          readelf -h "$BIN/libproot.so"
+
+          echo "===== ELF INTERPRETER ====="
+          readelf -l "$BIN/libproot.so" | grep -A1 'Requesting program interpreter'
+
+          echo "===== DYNAMIC DEPENDENCIES ====="
+          readelf -d "$BIN/libproot.so" | grep NEEDED || true
+
+          mkdir -p dist
+          tar -czf dist/aira-proot-arm64-native-libs.tar.gz -C "$BIN" .
+
+      - name: Bundle corresponding source and notices
+        working-directory: proot-build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          tar -czf dist/aira-proot-arm64-corresponding-source.tar.gz \
+            LICENSE README.md config \
+            build.sh get-proot.sh get-talloc.sh \
+            make-talloc-static.sh make-proot.sh make-proot-for-apk.sh pack.sh \
+            target-mock-bin \
+            build/proot-0.15_release \
+            build/talloc-2.1.14
+
+          sha256sum dist/*.tar.gz > dist/SHA256SUMS
+          cat dist/SHA256SUMS
+
+      - name: Upload isolated prototype artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: AIRA-PRoot-ARM64-prototype
+          path: proot-build/dist/*
+          if-no-files-found: error
+          retention-days: 14
