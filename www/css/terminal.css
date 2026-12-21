@@ -1,4 +1,17 @@
-/* AIRA Independent Terminal UI */
+/* AIRA Premium White Terminal */
+
+:root {
+  --t-bg: #FBFBFC;
+  --t-ink: #14161A;
+  --t-dim: #8A909B;
+  --t-line: #E7E9EE;
+  --t-accent: #2F4BFF;
+  --t-ok: #1E8E5A;
+  --t-warn: #C27A00;
+  --t-err: #D23B3B;
+  --t-font: 'JetBrains Mono', 'Roboto Mono',
+    ui-monospace, Menlo, Consolas, monospace;
+}
 
 .aira-terminal-screen {
   display: none;
@@ -6,64 +19,71 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: #0b0e11;
-  color: #d7e0e8;
-  font-family: ui-monospace, monospace;
+  background: var(--t-bg);
+  color: var(--t-ink);
+  font-family: var(--t-font);
+  padding-top: env(safe-area-inset-top, 0);
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 
 .aira-terminal-screen.active {
   display: flex;
 }
 
+/* Header */
+
 .aira-terminal-toolbar {
-  min-height: 48px;
+  min-height: 52px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 14px;
-  background: #11161c;
-  border-bottom: 1px solid #242d36;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--t-line);
+  background: var(--t-bg);
+  font-size: 12px;
+  color: var(--t-dim);
 }
 
 .aira-terminal-heading {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
+  gap: 11px;
 }
 
 .aira-terminal-status {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
   border-radius: 50%;
-  background: #d49b45;
+  background: var(--t-warn);
+  box-shadow: 0 0 0 3px rgba(194,122,0,.12);
 }
 
-.aira-terminal-status-label {
-  color: #d49b45;
-  font-size: 9px;
-  letter-spacing: 1px;
+.aira-terminal-brand {
+  color: var(--t-ink);
+  font-weight: 700;
+  letter-spacing: .7px;
+  font-size: 13px;
 }
 
-.aira-terminal-clear {
-  border: 1px solid #303b46;
-  border-radius: 5px;
-  background: #171e26;
-  color: #c4ced8;
-  padding: 7px 11px;
+.aira-terminal-model {
+  margin-left: auto;
+  padding: 4px 9px;
+  border: 1px solid var(--t-line);
+  border-radius: 6px;
+  color: var(--t-dim);
   font-size: 11px;
 }
+
+/* Terminal output */
 
 .aira-terminal-viewport {
   flex: 1;
   min-height: 0;
   width: 100%;
-  padding: 12px 10px;
+  padding: 14px;
   overflow: hidden;
-  background: #0b0e11;
+  background: var(--t-bg);
 }
 
 .aira-terminal-viewport .xterm {
@@ -71,28 +91,106 @@
 }
 
 .aira-terminal-viewport .xterm-viewport {
+  background: transparent !important;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #D9DCE3 transparent;
 }
 
-.aira-terminal-footer {
-  min-height: 32px;
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  border-top: 1px solid #242d36;
-  background: #11161c;
-  color: #84919e;
-  font-size: 10px;
-  letter-spacing: .5px;
+.aira-terminal-viewport .xterm-screen {
+  padding-bottom: 8px;
 }
 
 .aira-terminal-screen .xterm,
 .aira-terminal-screen .xterm * {
-  font-family: ui-monospace, monospace;
+  font-family: var(--t-font);
+}
+
+/* Input */
+
+.aira-terminal-input {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 6px 12px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--t-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20,22,26,.04);
+  transition: border-color .15s, box-shadow .15s;
+}
+
+.aira-terminal-input:focus-within {
+  border-color: var(--t-accent);
+  box-shadow: 0 0 0 3px rgba(47,75,255,.12);
+}
+
+.aira-terminal-prompt {
+  color: var(--t-accent);
+  font-weight: 700;
+  font-size: 17px;
+}
+
+.aira-terminal-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--t-ink);
+  font: 14px var(--t-font);
+}
+
+.aira-terminal-input input::placeholder {
+  color: var(--t-dim);
+}
+
+.aira-terminal-input button {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 13px;
+  background: var(--t-ink);
+  color: #fff;
+  font: 600 12px var(--t-font);
+}
+
+.aira-terminal-input button:active {
+  transform: scale(.97);
+}
+
+/* Footer */
+
+.aira-terminal-footer {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 14px;
+  border-top: 1px solid var(--t-line);
+  background: var(--t-bg);
+  color: var(--t-dim);
+  font-size: 9px;
+  letter-spacing: .6px;
+}
+
+.aira-terminal-footer span {
+  color: var(--t-warn);
 }
 
 @media (max-width: 420px) {
   .aira-terminal-viewport {
-    padding: 8px 6px;
+    padding: 9px 8px;
+  }
+
+  .aira-terminal-input {
+    margin-left: 8px;
+    margin-right: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aira-terminal-screen * {
+    transition: none !important;
   }
 }

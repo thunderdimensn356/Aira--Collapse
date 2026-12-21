@@ -5,91 +5,42 @@
   var fitAddon = null;
   var initialized = false;
 
-  function writePrompt() {
-    terminal.write("\r\n\x1b[36maira\x1b[0m:\x1b[90m~\x1b[0m$ ");
+  var C = {
+    rst: "\x1b[0m",
+    dim: "\x1b[38;2;138;144;155m",
+    acc: "\x1b[38;2;47;75;255m",
+    ok: "\x1b[38;2;30;142;90m",
+    err: "\x1b[38;2;210;59;59m",
+    warn: "\x1b[38;2;194;122;0m",
+    bold: "\x1b[1m",
+    user: "\x1b[48;2;20;22;26m\x1b[38;2;255;255;255m"
+  };
+
+  function printUser(text) {
+    var lines = String(text).split("\n");
+
+    lines.forEach(function (line) {
+      terminal.writeln(C.user + " " + line + " " + C.rst);
+    });
+
+    terminal.writeln("");
   }
 
-  function initialize() {
-    if (initialized) return true;
+  function printAI(text) {
+    terminal.writeln(
+      C.acc + C.bold + "aira" + C.rst +
+      C.dim + " ›" + C.rst + " " + text
+    );
+    terminal.writeln("");
+  }
 
-    var viewport = document.getElementById("airaTerminalViewport");
+  function printTool(text) {
+    terminal.writeln(C.dim + "  ⎿ " + text + C.rst);
+  }
 
-    if (!viewport) return false;
-
-    if (!window.Terminal || !window.FitAddon) {
-      viewport.textContent = "Terminal assets could not be loaded.";
-      return false;
-    }
-
-    terminal = new window.Terminal({
-      cursorBlink: true,
-      cursorStyle: "block",
-      fontSize: 13,
-      lineHeight: 1.35,
-      scrollback: 2000,
-      convertEol: true,
-      theme: {
-        background: "#0b0e11",
-        foreground: "#d7e0e8",
-        cursor: "#e6edf3",
-        cursorAccent: "#0b0e11",
-        selectionBackground: "#34495e",
-        black: "#161b22",
-        red: "#ff6b6b",
-        green: "#62d995",
-        yellow: "#e5c07b",
-        blue: "#61afef",
-        magenta: "#c678dd",
-        cyan: "#56b6c2",
-        white: "#d7e0e8"
-      }
-    });
-
-    fitAddon = new window.FitAddon.FitAddon();
-
-    terminal.loadAddon(fitAddon);
-    terminal.open(viewport);
-
-    terminal.writeln("\x1b[36mAIRA TERMINAL\x1b[0m");
-    terminal.writeln("\x1b[90mInterface initialized.\x1b[0m");
-    terminal.writeln("\x1b[33mNative execution backend is not connected.\x1b[0m");
-    terminal.writeln("\x1b[90mCommands will not be executed in this stage.\x1b[0m");
-    writePrompt();
-
-    var inputBuffer = "";
-
-    terminal.onData(function (data) {
-      for (var i = 0; i < data.length; i++) {
-        var char = data[i];
-        var code = char.charCodeAt(0);
-
-        if (code === 13) {
-          terminal.write("\r\n");
-          if (inputBuffer.trim()) {
-            terminal.writeln("\x1b[33m[BACKEND OFFLINE] Command not executed.\x1b[0m");
-          }
-          inputBuffer = "";
-          writePrompt();
-        } else if (code === 127 || code === 8) {
-          if (inputBuffer.length > 0) {
-            inputBuffer = inputBuffer.slice(0, -1);
-            terminal.write("\b \b");
-          }
-        } else if (code === 3) {
-          inputBuffer = "";
-          terminal.write("^C");
-          writePrompt();
-        } else if (code >= 32 && code !== 127) {
-          inputBuffer += char;
-          terminal.write(char);
-        }
-      }
-    });
-
-    initialized = true;
-    fit();
-
-    return true;
+  function printError(text) {
+    terminal.writeln(C.err + "  ✕ " + text + C.rst);
+    terminal.writeln("");
   }
 
   function fit() {
@@ -102,12 +53,118 @@
     }
   }
 
+  function handleCommand(value) {
+    var text = value.trim();
+    if (!text || !terminal) return;
+
+    if (text.toLowerCase() === "/clear") {
+      terminal.clear();
+      printAI("AIRA terminal ready.");
+      return;
+    }
+
+    printUser(text);
+
+    if (text.toLowerCase() === "/help") {
+      printTool("/help   Show available commands");
+      printTool("/clear  Clear terminal output");
+      printTool("Native command execution is not connected.");
+      terminal.writeln("");
+      return;
+    }
+
+    if (text.startsWith("/")) {
+      printError("Unknown command: " + text.split(/\s+/)[0]);
+      return;
+    }
+
+    printTool("BACKEND OFFLINE · Command not executed.");
+    terminal.writeln("");
+  }
+
+  function initialize() {
+    if (initialized) return true;
+
+    var viewport = document.getElementById("airaTerminalViewport");
+    var input = document.getElementById("airaTerminalInput");
+    var send = document.getElementById("airaTerminalSend");
+
+    if (!viewport || !input || !send) return false;
+
+    if (!window.Terminal || !window.FitAddon) {
+      viewport.textContent = "Terminal assets could not be loaded.";
+      return false;
+    }
+
+    terminal = new window.Terminal({
+      theme: {
+        background: "#FBFBFC",
+        foreground: "#14161A",
+        cursor: "#2F4BFF",
+        cursorAccent: "#FBFBFC",
+        selectionBackground: "rgba(47,75,255,.18)",
+        black: "#14161A",
+        red: "#D23B3B",
+        green: "#1E8E5A",
+        yellow: "#C27A00",
+        blue: "#2F4BFF",
+        magenta: "#8A3FD1",
+        cyan: "#0C8FA3",
+        white: "#8A909B",
+        brightBlack: "#8A909B",
+        brightWhite: "#FFFFFF"
+      },
+      fontFamily: "'JetBrains Mono','Roboto Mono',monospace",
+      fontSize: 13,
+      lineHeight: 1.45,
+      letterSpacing: 0,
+      cursorBlink: false,
+      cursorStyle: "bar",
+      scrollback: 5000,
+      convertEol: true,
+      disableStdin: true
+    });
+
+    fitAddon = new window.FitAddon.FitAddon();
+
+    terminal.loadAddon(fitAddon);
+    terminal.open(viewport);
+
+    printAI("AIRA ready.");
+    printTool("Interface initialized.");
+    printTool("Native execution backend is not connected.");
+    terminal.writeln("");
+
+    function sendCommand() {
+      var value = input.value;
+      input.value = "";
+      handleCommand(value);
+      input.focus();
+    }
+
+    send.addEventListener("click", sendCommand);
+
+    input.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        sendCommand();
+      }
+    });
+
+    initialized = true;
+    fit();
+
+    return true;
+  }
+
   function activate() {
     if (!initialize()) return;
 
     requestAnimationFrame(function () {
       fit();
-      terminal.focus();
+
+      var input = document.getElementById("airaTerminalInput");
+      if (input) input.focus();
     });
   }
 
@@ -115,8 +172,7 @@
     if (!terminal) return;
 
     terminal.clear();
-    terminal.writeln("\x1b[36mAIRA TERMINAL\x1b[0m");
-    writePrompt();
+    printAI("AIRA terminal ready.");
   }
 
   window.AiraTerminalUI = {
@@ -126,6 +182,5 @@
   };
 
   window.addEventListener("resize", fit);
-
   document.addEventListener("DOMContentLoaded", initialize);
 })();

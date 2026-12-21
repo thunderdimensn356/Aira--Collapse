@@ -42,18 +42,23 @@
         <div class="aira-terminal-toolbar">
           <div class="aira-terminal-heading">
             <span class="aira-terminal-status"></span>
-            <span>TERMINAL</span>
-            <span class="aira-terminal-status-label">BACKEND OFFLINE</span>
+            <span class="aira-terminal-brand">AIRA</span>
           </div>
-
-          <button class="aira-terminal-clear" id="airaTerminalClear"
-            type="button">CLEAR</button>
+          <span class="aira-terminal-model">gemma</span>
         </div>
 
         <div class="aira-terminal-viewport" id="airaTerminalViewport"></div>
 
+        <div class="aira-terminal-input">
+          <span class="aira-terminal-prompt">›</span>
+          <input id="airaTerminalInput" type="text"
+            placeholder="Message ya /help likho"
+            autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button id="airaTerminalSend" type="button">Send</button>
+        </div>
+
         <div class="aira-terminal-footer">
-          AIRA LOCAL TERMINAL · EXECUTION UNAVAILABLE
+          LOCAL TERMINAL · <span>BACKEND OFFLINE</span>
         </div>
 
       </section>
