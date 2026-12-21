@@ -37,6 +37,35 @@
 
   scrim.addEventListener("click", closeDrawer);
 
+  function showView(view) {
+    var chatPanel = document.querySelector(".chat-panel");
+    var terminalScreen = document.getElementById("airaTerminalScreen");
+
+    if (view === "Home") {
+      chatPanel.style.display = "";
+      chatPanel.setAttribute("aria-hidden", "false");
+      terminalScreen.classList.remove("active");
+      terminalScreen.setAttribute("aria-hidden", "true");
+      return;
+    }
+
+    if (view === "Terminal") {
+      chatPanel.style.display = "none";
+      chatPanel.setAttribute("aria-hidden", "true");
+      terminalScreen.classList.add("active");
+      terminalScreen.setAttribute("aria-hidden", "false");
+
+      if (window.AiraTerminalUI) {
+        window.AiraTerminalUI.activate();
+      }
+      return;
+    }
+
+    showToast(view + " module will be built next.");
+  }
+
+  window.AiraApp = { showView: showView };
+
   drawer.addEventListener("click", function (event) {
     var item = event.target.closest("[data-view]");
     if (!item) return;
@@ -47,11 +76,18 @@
 
     var view = item.getAttribute("data-view");
     closeDrawer();
-
-    if (view !== "Home") {
-      showToast(view + " module will be built next.");
-    }
+    showView(view);
   });
+
+  var terminalClear = document.getElementById("airaTerminalClear");
+
+  if (terminalClear) {
+    terminalClear.addEventListener("click", function () {
+      if (window.AiraTerminalUI) {
+        window.AiraTerminalUI.clear();
+      }
+    });
+  }
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") closeDrawer();

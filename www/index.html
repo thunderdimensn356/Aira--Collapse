@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>AIRA</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/terminal.css">
 </head>
 <body>
   <div class="app-shell">
@@ -35,6 +36,28 @@
         </div>
       </section>
 
+      <section class="aira-terminal-screen" id="airaTerminalScreen"
+        aria-label="AIRA command terminal" aria-hidden="true">
+
+        <div class="aira-terminal-toolbar">
+          <div class="aira-terminal-heading">
+            <span class="aira-terminal-status"></span>
+            <span>TERMINAL</span>
+            <span class="aira-terminal-status-label">BACKEND OFFLINE</span>
+          </div>
+
+          <button class="aira-terminal-clear" id="airaTerminalClear"
+            type="button">CLEAR</button>
+        </div>
+
+        <div class="aira-terminal-viewport" id="airaTerminalViewport"></div>
+
+        <div class="aira-terminal-footer">
+          AIRA LOCAL TERMINAL · EXECUTION UNAVAILABLE
+        </div>
+
+      </section>
+
     </main>
 
     <div class="scrim" id="scrim" hidden></div>
@@ -57,6 +80,9 @@
         <button class="drawer-item" data-view="Workspace" type="button">
           <span class="item-symbol">▤</span>Workspace
         </button>
+        <button class="drawer-item" data-view="Terminal" type="button">
+          <span class="item-symbol">⌘</span>Terminal
+        </button>
         <div class="drawer-divider"></div>
         <button class="drawer-item" data-view="Settings" type="button">
           <span class="item-symbol">⚙</span>Settings
@@ -77,6 +103,9 @@
   </div>
 
   <script src="cordova.js"></script>
+  <script src="vendor/xterm/xterm.js"></script>
+  <script src="vendor/xterm-addon-fit/addon-fit.js"></script>
+  <script src="js/terminal-ui.js"></script>
   <script src="js/app.js"></script>
   <script src="js/web-engine.js"></script>
   <script src="js/response-formatter.js"></script>

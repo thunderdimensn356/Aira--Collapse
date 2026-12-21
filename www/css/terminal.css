@@ -1,0 +1,98 @@
+/* AIRA Independent Terminal UI */
+
+.aira-terminal-screen {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0b0e11;
+  color: #d7e0e8;
+  font-family: ui-monospace, monospace;
+}
+
+.aira-terminal-screen.active {
+  display: flex;
+}
+
+.aira-terminal-toolbar {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  background: #11161c;
+  border-bottom: 1px solid #242d36;
+}
+
+.aira-terminal-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.aira-terminal-status {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #d49b45;
+}
+
+.aira-terminal-status-label {
+  color: #d49b45;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.aira-terminal-clear {
+  border: 1px solid #303b46;
+  border-radius: 5px;
+  background: #171e26;
+  color: #c4ced8;
+  padding: 7px 11px;
+  font-size: 11px;
+}
+
+.aira-terminal-viewport {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  padding: 12px 10px;
+  overflow: hidden;
+  background: #0b0e11;
+}
+
+.aira-terminal-viewport .xterm {
+  height: 100%;
+}
+
+.aira-terminal-viewport .xterm-viewport {
+  overscroll-behavior: contain;
+}
+
+.aira-terminal-footer {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-top: 1px solid #242d36;
+  background: #11161c;
+  color: #84919e;
+  font-size: 10px;
+  letter-spacing: .5px;
+}
+
+.aira-terminal-screen .xterm,
+.aira-terminal-screen .xterm * {
+  font-family: ui-monospace, monospace;
+}
+
+@media (max-width: 420px) {
+  .aira-terminal-viewport {
+    padding: 8px 6px;
+  }
+}

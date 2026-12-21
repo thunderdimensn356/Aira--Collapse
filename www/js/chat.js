@@ -340,6 +340,20 @@
       const value = input.value.trim();
       if (!value || busy) return;
 
+      // Built-in navigation command: open terminal
+      if (/^open\s+terminal$/i.test(value)) {
+        input.value = "";
+
+        if (window.AiraApp && typeof window.AiraApp.showView === "function") {
+          window.AiraApp.showView("Terminal");
+        } else {
+          const terminalItem = document.querySelector('[data-view="Terminal"]');
+          if (terminalItem) terminalItem.click();
+        }
+
+        return;
+      }
+
       busy = true;
       send.disabled = true;
 
