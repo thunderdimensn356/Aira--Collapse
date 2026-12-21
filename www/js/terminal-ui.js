@@ -9,18 +9,17 @@
     rst: "\x1b[0m",
     dim: "\x1b[38;2;138;144;155m",
     acc: "\x1b[38;2;47;75;255m",
-    ok: "\x1b[38;2;30;142;90m",
     err: "\x1b[38;2;210;59;59m",
-    warn: "\x1b[38;2;194;122;0m",
     bold: "\x1b[1m",
     user: "\x1b[48;2;20;22;26m\x1b[38;2;255;255;255m"
   };
 
   function printUser(text) {
-    var lines = String(text).split("\n");
+    var width = terminal.cols || 80;
 
-    lines.forEach(function (line) {
-      terminal.writeln(C.user + " " + line + " " + C.rst);
+    String(text).split("\n").forEach(function (line) {
+      var output = (" " + line + " ").padEnd(width - 1).slice(0, width - 1);
+      terminal.writeln(C.user + output + C.rst);
     });
 
     terminal.writeln("");
@@ -55,20 +54,19 @@
 
   function handleCommand(value) {
     var text = value.trim();
+
     if (!text || !terminal) return;
 
     if (text.toLowerCase() === "/clear") {
       terminal.clear();
-      printAI("AIRA terminal ready.");
+      printAI("AIRA ready. /help likho.");
       return;
     }
 
     printUser(text);
 
     if (text.toLowerCase() === "/help") {
-      printTool("/help   Show available commands");
-      printTool("/clear  Clear terminal output");
-      printTool("Native command execution is not connected.");
+      printTool("/help  /clear");
       terminal.writeln("");
       return;
     }
@@ -114,11 +112,11 @@
         brightBlack: "#8A909B",
         brightWhite: "#FFFFFF"
       },
-      fontFamily: "'JetBrains Mono','Roboto Mono',monospace",
+      fontFamily: "'JetBrains Mono','Roboto Mono',ui-monospace,Menlo,Consolas,monospace",
       fontSize: 13,
       lineHeight: 1.45,
       letterSpacing: 0,
-      cursorBlink: false,
+      cursorBlink: true,
       cursorStyle: "bar",
       scrollback: 5000,
       convertEol: true,
@@ -129,10 +127,9 @@
 
     terminal.loadAddon(fitAddon);
     terminal.open(viewport);
+    fit();
 
-    printAI("AIRA ready.");
-    printTool("Interface initialized.");
-    printTool("Native execution backend is not connected.");
+    terminal.writeln(C.dim + "AIRA ready. /help likho." + C.rst);
     terminal.writeln("");
 
     function sendCommand() {
@@ -152,8 +149,6 @@
     });
 
     initialized = true;
-    fit();
-
     return true;
   }
 
@@ -172,7 +167,7 @@
     if (!terminal) return;
 
     terminal.clear();
-    printAI("AIRA terminal ready.");
+    printAI("AIRA ready. /help likho.");
   }
 
   window.AiraTerminalUI = {
