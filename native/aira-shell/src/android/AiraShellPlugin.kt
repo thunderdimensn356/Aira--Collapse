@@ -26,8 +26,8 @@ class AiraShellPlugin : CordovaPlugin() {
     private fun run(command: String, cwd: String): JSONObject {
         val home = File(cordova.context.filesDir, "home").apply { mkdirs() }
         val dir = File(cwd).takeIf { cwd.isNotEmpty() && it.isDirectory } ?: home
-        val out = File.createTempFile("sh", ".out", cordova.context.cacheDir)
-        val pwd = File.createTempFile("sh", ".pwd", cordova.context.cacheDir)
+        val out = File.createTempFile("aira", ".out", cordova.context.cacheDir)
+        val pwd = File.createTempFile("aira", ".pwd", cordova.context.cacheDir)
         try {
             // EXIT trap: command ke baad current folder yaad rakhne ke liye
             val script = "trap 'pwd > \"\$AIRA_PWD\"' EXIT\n$command"
