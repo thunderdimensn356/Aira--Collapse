@@ -377,7 +377,20 @@
       input.value = "";
 
       const typing = addTyping();
-      const command = pluginCommand(value);
+      let command = pluginCommand(value);
+      // Installed plugin ka naam liya to README seedha dikhao (model lines chhod deta hai)
+      if (!command && /plugin/i.test(value) && window.AiraShell) {
+        try {
+          const names = (await shell("command -v plugin >/dev/null && plugin list")).split("\n");
+          const words = value.toLowerCase().split(/[^a-z0-9._-]+/);
+          const name = names.find(function (n) {
+            return /^[\w.-]+$/.test(n) && words.indexOf(n.toLowerCase()) !== -1;
+          });
+          if (name) command = "plugin info " + name;
+        } catch (error) {
+          // Shell na chale to normal chat
+        }
+      }
       if (command) {
         let text;
         try {
