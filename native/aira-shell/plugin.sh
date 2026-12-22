@@ -55,6 +55,25 @@ demo)
     echo 'print("Namaste! hello plugin chal raha hai.")' > "$DIR/hello/main.py"
     echo "Demo plugin 'hello' ban gaya."
     ;;
+search)
+    shift
+    best=0; hits=""
+    for p in "$DIR"/*/; do
+        [ -d "$p" ] || continue
+        score=0
+        for k in "$@"; do
+            { basename "$p"; cat "$p/README.md" "$p/plugin.json" 2>/dev/null; } | grep -qiE -- "$k" && score=$((score+1))
+        done
+        if [ $score -gt $best ]; then best=$score; hits="$(basename "$p")"
+        elif [ $score -gt 0 ] && [ $score -eq $best ]; then hits="$hits $(basename "$p")"; fi
+    done
+    [ $best -gt 0 ] || fail "Aisa koi plugin installed nahi hai."
+    echo "Match: $best/$#"
+    for n in $hits; do
+        printf '\nPlugin: %s\n' "$n"
+        cat "$DIR/$n/README.md" 2>/dev/null || echo "README nahi hai."
+    done
+    ;;
 context)
     for p in "$DIR"/*/; do
         [ -d "$p" ] || continue

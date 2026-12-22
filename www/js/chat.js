@@ -352,6 +352,35 @@
       return m ? "plugin " + m[1].toLowerCase() + " " + m[2] : null;
     }
 
+    // User ki baat se search shabd: [dikhane ka naam, milte-julte shabd]
+    const CONCEPTS = [
+      ["screenshot", /screen ?shot/, "screenshot|screen shot"],
+      ["eye", /\beyes?\b|aankh|dekh|vision/, "eye|vision|dekh|aankh"],
+      ["memory", /memory|yaad|remember/, "memory|yaad|remember"],
+      ["video", /video|record/, "video|record"],
+      ["voice", /voice|awaaz|audio|bol(ne|kar)/, "voice|awaaz|audio"],
+      ["camera", /camera|photo/, "camera|photo"]
+    ];
+    const STOP = new Set(("plugin plugins aira tum tumhara tumhari tumhare konsa kaunsa kaun naam batao bata wala wali " +
+      "karne karna karta karti madad help use mai mein hai hain aur jaise taraha tarah chahiye kya koi aisa " +
+      "iska uska dhundo dhundho search please mujhe mere meri liye with the that for").split(" "));
+    const recent = [];
+
+    function searchPlan(value) {
+      let text = value.toLowerCase();
+      // "aisa/uska" jaisi baat ho to pichla sawal bhi jodo
+      if (/\b(iska|uska|aisa|waisa|usme|usmai|woh)\b/.test(text) && recent.length > 1) {
+        text = recent[recent.length - 2].toLowerCase() + " " + text;
+      }
+      let found = CONCEPTS.filter(function (c) { return c[1].test(text); })
+        .map(function (c) { return [c[0], c[2]]; });
+      if (!found.length) {
+        found = text.split(/[^a-z0-9]+/).filter(function (w) { return w.length > 3 && !STOP.has(w); })
+          .slice(0, 5).map(function (w) { return [w, w]; });
+      }
+      return found;
+    }
+
     async function sendMessage() {
       const value = input.value.trim();
       if (!value || busy) return;
@@ -377,7 +406,11 @@
       input.value = "";
 
       const typing = addTyping();
+      recent.push(value);
+      if (recent.length > 3) recent.shift();
+
       let command = pluginCommand(value);
+      let searchLine = "";
       // Installed plugin ka naam liya to README seedha dikhao (model lines chhod deta hai)
       if (!command && /plugin/i.test(value) && window.AiraShell) {
         try {
@@ -394,6 +427,13 @@
           // Shell na chale to normal chat
         }
       }
+      if (!command && /plugin/i.test(value) && window.AiraShell) {
+        const plan = searchPlan(value);
+        if (plan.length) {
+          searchLine = "Plugin:search: " + plan.map(function (p) { return p[0]; }).join(", ");
+          command = "plugin search " + plan.map(function (p) { return "'" + p[1] + "'"; }).join(" ");
+        }
+      }
       if (command) {
         let text;
         try {
@@ -402,7 +442,7 @@
           text = "Error: " + String(error);
         }
         typing.remove();
-        await typeText(addAIMessage(), text || "Ho gaya.");
+        await typeText(addAIMessage(), (searchLine ? searchLine + "\n\n" : "") + (text || "Ho gaya."));
         busy = false;
         send.disabled = false;
         return;
