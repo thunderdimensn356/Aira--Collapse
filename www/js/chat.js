@@ -336,6 +336,22 @@
       });
     }
 
+    function shell(command) {
+      return new Promise(function (resolve, reject) {
+        if (!window.AiraShell) return reject("Shell sirf APK mein chalta hai.");
+        window.AiraShell.exec(command, "", function (r) { resolve(r.output.trim()); }, reject);
+      });
+    }
+
+    // Sirf user ke saaf command par chalta hai, model khud kuch run nahi karta
+    function pluginCommand(value) {
+      let m = value.match(/^(?:plugin\s+install|install\s+plugin|git\s+clone)\s+(https:\/\/github\.com\/[\w.-]+\/[\w.-]+)\/?$/i);
+      if (m) return "plugin install " + m[1];
+      if (/^(?:plugin\s+list|list\s+plugins?)$/i.test(value)) return "plugin list";
+      m = value.match(/^plugin\s+(run|remove|info)\s+([\w.-]+)$/i);
+      return m ? "plugin " + m[1].toLowerCase() + " " + m[2] : null;
+    }
+
     async function sendMessage() {
       const value = input.value.trim();
       if (!value || busy) return;
@@ -361,6 +377,21 @@
       input.value = "";
 
       const typing = addTyping();
+      const command = pluginCommand(value);
+      if (command) {
+        let text;
+        try {
+          text = await shell(command);
+        } catch (error) {
+          text = "Error: " + String(error);
+        }
+        typing.remove();
+        await typeText(addAIMessage(), text || "Ho gaya.");
+        busy = false;
+        send.disabled = false;
+        return;
+      }
+
       const activity = window.AiraFormatter
         ? window.AiraFormatter.createActivity(typing)
         : null;
@@ -371,7 +402,16 @@
 
         let modelPrompt = value;
 
+        const aboutPlugin = /plugin/i.test(value) && window.AiraShell;
+        if (aboutPlugin) {
+          const info = await shell("command -v plugin >/dev/null && plugin context");
+          modelPrompt = "Tum AIRA ho. Ye tumhare installed plugins ki jankari hai:\n" +
+            (info || "Koi plugin installed nahi hai.") +
+            "\n\nSirf isi jankari se jawab do. Sawal: " + value;
+        }
+
         if (
+          !aboutPlugin &&
           window.AiraResearch &&
           window.AiraResearch.requiresWeb(value)
         ) {

@@ -57,6 +57,13 @@ class AiraShellPlugin : CordovaPlugin() {
 
     private fun runAlpine(command: String, cwd: String): JSONObject {
         val cache = cordova.context.cacheDir
+        // "plugin" command ko Alpine ke andar copy karo
+        val tool = File(rootfs, "usr/local/bin/plugin")
+        tool.parentFile?.mkdirs()
+        cordova.context.assets.open("aira/plugin.sh").use { input ->
+            tool.outputStream().use { input.copyTo(it) }
+        }
+        tool.setExecutable(true, false)
         val pwd = File.createTempFile("aira", ".pwd", cache)
         try {
             val dir = if (cwd.startsWith("/") && File(rootfs, cwd).isDirectory) cwd else "/root"
