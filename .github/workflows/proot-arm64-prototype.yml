@@ -19,6 +19,12 @@ jobs:
           ref: 01f83b8841358450c78333d1b33ab30d4943bec4
           path: proot-build
 
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
