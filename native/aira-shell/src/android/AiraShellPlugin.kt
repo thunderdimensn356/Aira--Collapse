@@ -5,6 +5,8 @@ import org.apache.cordova.CordovaPlugin
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.net.URL
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 class AiraShellPlugin : CordovaPlugin() {
@@ -23,41 +25,109 @@ class AiraShellPlugin : CordovaPlugin() {
         return true
     }
 
+    private val base get() = cordova.context.filesDir
+    private val rootfs get() = File(base, "alpine")
+    private val ready get() = File(base, "alpine.ok")
+    private val nativeDir get() = cordova.context.applicationInfo.nativeLibraryDir
+
     private fun run(command: String, cwd: String): JSONObject {
-        val home = File(cordova.context.filesDir, "home").apply { mkdirs() }
+        if (command.trim() == "alpine install") return install(cwd)
+        return if (ready.exists()) runAlpine(command, cwd) else runAndroid(command, cwd)
+    }
+
+    private fun runAndroid(command: String, cwd: String): JSONObject {
+        val home = File(base, "home").apply { mkdirs() }
         val dir = File(cwd).takeIf { cwd.isNotEmpty() && it.isDirectory } ?: home
-        val out = File.createTempFile("aira", ".out", cordova.context.cacheDir)
         val pwd = File.createTempFile("aira", ".pwd", cordova.context.cacheDir)
         try {
-            // EXIT trap: command ke baad current folder yaad rakhne ke liye
             val script = "trap 'pwd > \"\$AIRA_PWD\"' EXIT\n$command"
-            val builder = ProcessBuilder("/system/bin/sh", "-c", script)
-                .directory(dir)
-                .redirectErrorStream(true)
-                .redirectOutput(out)
+            val builder = ProcessBuilder("/system/bin/sh", "-c", script).directory(dir)
             builder.environment()["HOME"] = home.absolutePath
             builder.environment()["TMPDIR"] = cordova.context.cacheDir.absolutePath
             builder.environment()["AIRA_PWD"] = pwd.absolutePath
+            val (text, code) = collect(builder, 30)
+            return result(text, code, pwd.readText().trim().ifEmpty { dir.absolutePath })
+        } finally {
+            pwd.delete()
+        }
+    }
 
-            val process = builder.start()
+    private fun runAlpine(command: String, cwd: String): JSONObject {
+        val cache = cordova.context.cacheDir
+        val pwd = File.createTempFile("aira", ".pwd", cache)
+        try {
+            val dir = if (cwd.startsWith("/") && File(rootfs, cwd).isDirectory) cwd else "/root"
+            // "pkg install x" ko "apk add x" banata hai
+            val script = "trap 'pwd > /aira/${pwd.name}' EXIT\n" +
+                "pkg() { if [ \"\$1\" = install ]; then shift; apk add \"\$@\"; else apk \"\$@\"; fi; }\n" +
+                command
+            val builder = ProcessBuilder(
+                "$nativeDir/libproot.so", "--kill-on-exit", "--link2symlink", "-0",
+                "-r", rootfs.absolutePath,
+                "-b", "/dev", "-b", "/proc", "-b", "/sys",
+                "-b", "${cache.absolutePath}:/aira",
+                "-w", dir, "/bin/sh", "-c", script
+            )
+            val env = builder.environment()
+            env.clear()
+            env["PROOT_TMP_DIR"] = cache.absolutePath
+            env["PROOT_LOADER"] = "$nativeDir/libproot-loader.so"
+            env["PROOT_LOADER_32"] = "$nativeDir/libproot-loader32.so"
+            env["HOME"] = "/root"
+            env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+            env["TMPDIR"] = "/tmp"
+            env["TERM"] = "dumb"
+            // apk add ko time lagta hai
+            val (text, code) = collect(builder, 600)
+            return result(text, code, pwd.readText().trim().ifEmpty { dir })
+        } finally {
+            pwd.delete()
+        }
+    }
+
+    private fun install(cwd: String): JSONObject {
+        if (ready.exists()) return result("Alpine pehle se installed hai.", 0, cwd)
+        if (!File(nativeDir, "libproot.so").exists()) throw Exception("APK mein libproot.so nahi mila")
+        val url = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-minirootfs-3.25.1-aarch64.tar.gz"
+        val archive = File(cordova.context.cacheDir, "alpine.tar.gz")
+        try {
+            URL(url).openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+            val expected = URL("$url.sha256").readText().trim().substringBefore(' ')
+            val actual = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
+                .joinToString("") { "%02x".format(it) }
+            if (actual != expected) throw Exception("Download kharab hai (checksum match nahi)")
+            rootfs.deleteRecursively()
+            rootfs.mkdirs()
+            val (text, code) = collect(
+                ProcessBuilder("/system/bin/tar", "-xzf", archive.absolutePath, "-C", rootfs.absolutePath), 120)
+            if (code != 0) throw Exception("Extract fail: $text")
+            File(rootfs, "etc/resolv.conf").writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+            ready.writeText("3.25.1")
+            return result("Alpine install ho gaya.", 0, "/root")
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun collect(builder: ProcessBuilder, seconds: Long): Pair<String, Int> {
+        val out = File.createTempFile("aira", ".out", cordova.context.cacheDir)
+        try {
+            val process = builder.redirectErrorStream(true).redirectOutput(out).start()
             process.outputStream.close()
-            val finished = process.waitFor(30, TimeUnit.SECONDS)
+            val finished = process.waitFor(seconds, TimeUnit.SECONDS)
             if (!finished) process.destroyForcibly()
-
             val limit = 100_000
             val buffer = ByteArray(minOf(out.length(), limit.toLong()).toInt())
             java.io.DataInputStream(out.inputStream()).use { it.readFully(buffer) }
             var text = String(buffer, Charsets.UTF_8)
             if (out.length() > limit) text += "\n[output cut]"
-            if (!finished) text += "\n[30 sec ke baad command rok di gayi]"
-
-            return JSONObject()
-                .put("output", text)
-                .put("code", if (finished) process.exitValue() else 124)
-                .put("cwd", pwd.readText().trim().ifEmpty { dir.absolutePath })
+            if (!finished) text += "\n[time out, command rok di gayi]"
+            return Pair(text, if (finished) process.exitValue() else 124)
         } finally {
             out.delete()
-            pwd.delete()
         }
     }
+
+    private fun result(output: String, code: Int, cwd: String) =
+        JSONObject().put("output", output).put("code", code).put("cwd", cwd)
 }

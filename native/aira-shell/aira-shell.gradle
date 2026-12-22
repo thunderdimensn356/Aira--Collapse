@@ -1,0 +1,8 @@
+// .so files ko disk par nikalna zaroori hai, tabhi proot chalega
+android {
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+}

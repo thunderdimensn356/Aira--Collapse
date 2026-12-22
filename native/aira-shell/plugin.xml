@@ -11,5 +11,10 @@
             </feature>
         </config-file>
         <source-file src="src/android/AiraShellPlugin.kt" target-dir="java/com/aira/shell" />
+        <lib-file src="libs/arm64-v8a/libproot.so" arch="arm64-v8a" />
+        <lib-file src="libs/arm64-v8a/libproot-userland.so" arch="arm64-v8a" />
+        <lib-file src="libs/arm64-v8a/libproot-loader.so" arch="arm64-v8a" />
+        <lib-file src="libs/arm64-v8a/libproot-loader32.so" arch="arm64-v8a" />
+        <framework src="aira-shell.gradle" custom="true" type="gradleReference" />
     </platform>
 </plugin>
