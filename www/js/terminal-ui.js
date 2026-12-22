@@ -66,18 +66,42 @@
     printUser(text);
 
     if (text.toLowerCase() === "/help") {
-      printTool("/help  /clear");
+      printTool("/help  /clear  · shell: ls, cd, pwd, cat, mkdir, rm");
       terminal.writeln("");
       return;
     }
 
-    if (text.startsWith("/")) {
+    if (/^\/(clear|help)\b/i.test(text)) {
       printError("Unknown command: " + text.split(/\s+/)[0]);
       return;
     }
 
-    printTool("BACKEND OFFLINE · Command not executed.");
-    terminal.writeln("");
+    runShell(text);
+  }
+
+  var cwd = "";
+  var busy = false;
+
+  function runShell(text) {
+    if (!window.AiraShell) {
+      printError("Shell sirf APK ke andar chalta hai.");
+      return;
+    }
+    if (busy) {
+      printError("Pichli command abhi chal rahi hai.");
+      return;
+    }
+    busy = true;
+    window.AiraShell.exec(text, cwd, function (result) {
+      busy = false;
+      cwd = result.cwd;
+      if (result.output) terminal.writeln(result.output.replace(/\n$/, ""));
+      if (result.code !== 0) printTool("exit " + result.code);
+      terminal.writeln("");
+    }, function (message) {
+      busy = false;
+      printError(String(message));
+    });
   }
 
   function initialize() {

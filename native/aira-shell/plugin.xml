@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0" id="com.aira.shell" version="1.0.0">
+    <name>AIRAShell</name>
+    <js-module src="www/aira-shell.js" name="AiraShell">
+        <clobbers target="AiraShell" />
+    </js-module>
+    <platform name="android">
+        <config-file target="res/xml/config.xml" parent="/*">
+            <feature name="AiraShell">
+                <param name="android-package" value="com.aira.shell.AiraShellPlugin" />
+            </feature>
+        </config-file>
+        <source-file src="src/android/AiraShellPlugin.kt" target-dir="java/com/aira/shell" />
+    </platform>
+</plugin>
