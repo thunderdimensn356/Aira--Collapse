@@ -25,6 +25,7 @@ class AiraShellPlugin : CordovaPlugin() {
         return true
     }
 
+    private val version = "3.22.8"
     private val base get() = cordova.context.filesDir
     private val rootfs get() = File(base, "alpine")
     private val ready get() = File(base, "alpine.ok")
@@ -32,8 +33,10 @@ class AiraShellPlugin : CordovaPlugin() {
 
     private fun run(command: String, cwd: String): JSONObject {
         if (command.trim() == "alpine install") return install(cwd)
-        return if (ready.exists()) runAlpine(command, cwd) else runAndroid(command, cwd)
+        return if (installed()) runAlpine(command, cwd) else runAndroid(command, cwd)
     }
+
+    private fun installed() = ready.exists() && ready.readText() == version
 
     private fun runAndroid(command: String, cwd: String): JSONObject {
         val home = File(base, "home").apply { mkdirs() }
@@ -86,9 +89,9 @@ class AiraShellPlugin : CordovaPlugin() {
     }
 
     private fun install(cwd: String): JSONObject {
-        if (ready.exists()) return result("Alpine pehle se installed hai.", 0, cwd)
+        if (installed()) return result("Alpine pehle se installed hai.", 0, cwd)
         if (!File(nativeDir, "libproot.so").exists()) throw Exception("APK mein libproot.so nahi mila")
-        val url = "https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/aarch64/alpine-minirootfs-3.25.1-aarch64.tar.gz"
+        val url = "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-$version-aarch64.tar.gz"
         val archive = File(cordova.context.cacheDir, "alpine.tar.gz")
         try {
             URL(url).openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
@@ -96,14 +99,16 @@ class AiraShellPlugin : CordovaPlugin() {
             val actual = MessageDigest.getInstance("SHA-256").digest(archive.readBytes())
                 .joinToString("") { "%02x".format(it) }
             if (actual != expected) throw Exception("Download kharab hai (checksum match nahi)")
-            rootfs.deleteRecursively()
+            // rm -rf symlinks ke andar nahi jata
+            ready.delete()
+            collect(ProcessBuilder("/system/bin/rm", "-rf", rootfs.absolutePath), 120)
             rootfs.mkdirs()
             val (text, code) = collect(
                 ProcessBuilder("/system/bin/tar", "-xzf", archive.absolutePath, "-C", rootfs.absolutePath), 120)
             if (code != 0) throw Exception("Extract fail: $text")
             File(rootfs, "etc/resolv.conf").writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
-            ready.writeText("3.25.1")
-            return result("Alpine install ho gaya.", 0, "/root")
+            ready.writeText(version)
+            return result("Alpine $version install ho gaya.", 0, "/root")
         } finally {
             archive.delete()
         }
