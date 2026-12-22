@@ -177,5 +177,4 @@
   };
 
   window.addEventListener("resize", fit);
-  document.addEventListener("DOMContentLoaded", initialize);
 })();
