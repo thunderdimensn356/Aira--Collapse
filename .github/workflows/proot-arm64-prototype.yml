@@ -20,7 +20,7 @@ jobs:
           path: proot-build
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -45,10 +45,20 @@ jobs:
           echo "===== PINNED BUILD CONFIG ====="
           grep -E '^(PROOT_V|TALLOC_V|ARCHS|NDK)=' config
 
+      # talloc 2.1.14 ka waf build Python 2 maangta hai
+      - name: Install Python 2 for talloc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python2
+          mkdir -p "$RUNNER_TEMP/py2"
+          ln -s /usr/bin/python2 "$RUNNER_TEMP/py2/python"
+
       - name: Build PRoot and Android APK-native binaries
         working-directory: proot-build
         run: |
           set -euo pipefail
+          export PATH="$RUNNER_TEMP/py2:$PATH"
+          python --version
           ./get-talloc.sh
           ./get-proot.sh
           ./make-talloc-static.sh
