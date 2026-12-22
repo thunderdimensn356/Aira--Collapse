@@ -30,7 +30,7 @@ class AiraShellPlugin : CordovaPlugin() {
         val pwd = File.createTempFile("sh", ".pwd", cordova.context.cacheDir)
         try {
             // EXIT trap: command ke baad current folder yaad rakhne ke liye
-            val script = "trap 'pwd > \"$AIRA_PWD\"' EXIT\n$command"
+            val script = "trap 'pwd > \"\$AIRA_PWD\"' EXIT\n$command"
             val builder = ProcessBuilder("/system/bin/sh", "-c", script)
                 .directory(dir)
                 .redirectErrorStream(true)
