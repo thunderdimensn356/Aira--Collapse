@@ -387,6 +387,9 @@
             return /^[\w.-]+$/.test(n) && words.indexOf(n.toLowerCase()) !== -1;
           });
           if (name) command = "plugin info " + name;
+          // Naam na ho tab bhi list/README wale sawal model ko mat do
+          else if (/readme|\bread\b|padh/i.test(value)) command = "plugin context";
+          else if (/\blist\b|installed|kaun/i.test(value)) command = "plugin list";
         } catch (error) {
           // Shell na chale to normal chat
         }
