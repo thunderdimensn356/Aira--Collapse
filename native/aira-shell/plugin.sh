@@ -7,6 +7,15 @@ fail() { echo "$1"; exit 1; }
 valid() { case "$1" in ""|.*|*[!A-Za-z0-9._-]*) return 1;; esac; }
 need() { valid "$1" && [ -d "$DIR/$1" ] || fail "Plugin nahi mila: $1"; }
 
+show() { # naam
+    printf 'Plugin ka naam: %s\nFolder: %s\nFiles: %s\n' "$1" "$DIR/$1" "$(ls "$DIR/$1" | tr '\n' ' ')"
+    [ -f "$DIR/$1/plugin.json" ] && printf 'plugin.json: %s\n' "$(cat "$DIR/$1/plugin.json")"
+    if [ -f "$DIR/$1/main.py" ] || [ -f "$DIR/$1/main.sh" ]; then echo "Chalane ke liye: plugin run $1"
+    else echo "Code: abhi nahi hai (sirf jankari)"; fi
+    printf '\nREADME:\n'
+    cat "$DIR/$1/README.md" 2>/dev/null || echo "README nahi hai."
+}
+
 add() { # folder naam
     valid "$2" || { echo "Galat naam, skip: $2"; return; }
     [ -e "$DIR/$2" ] && { echo "Pehle se hai: $2 (pehle 'plugin remove $2')"; return; }
@@ -35,7 +44,7 @@ list)
     ls -1 "$DIR" | grep . || echo "Koi plugin installed nahi hai."
     ;;
 info)
-    need "$2"; cat "$DIR/$2/README.md" 2>/dev/null || echo "README nahi hai."
+    need "$2"; show "$2"
     ;;
 remove)
     need "$2"; rm -rf "${DIR:?}/$2" && echo "Hata diya: $2"
@@ -70,8 +79,8 @@ search)
     [ $best -gt 0 ] || fail "Aisa koi plugin installed nahi hai."
     echo "Match: $best/$#"
     for n in $hits; do
-        printf '\nPlugin: %s\n' "$n"
-        cat "$DIR/$n/README.md" 2>/dev/null || echo "README nahi hai."
+        echo
+        show "$n"
     done
     ;;
 context)
