@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0" id="com.aira.shell" version="1.0.0">
+<plugin xmlns="http://apache.org/cordova/ns/plugins/1.0" xmlns:android="http://schemas.android.com/apk/res/android" id="com.aira.shell" version="1.0.0">
     <name>AIRAShell</name>
     <js-module src="www/aira-shell.js" name="AiraShell">
         <clobbers target="AiraShell" />
@@ -11,6 +11,17 @@
             </feature>
         </config-file>
         <source-file src="src/android/AiraShellPlugin.kt" target-dir="java/com/aira/shell" />
+        <source-file src="src/android/BallService.kt" target-dir="java/com/aira/shell" />
+        <config-file target="AndroidManifest.xml" parent="/manifest">
+            <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+        </config-file>
+        <config-file target="AndroidManifest.xml" parent="/manifest/application">
+            <service android:name="com.aira.shell.BallService" android:exported="false" android:foregroundServiceType="specialUse">
+                <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating assistant button" />
+            </service>
+        </config-file>
         <source-file src="libs/arm64-v8a/libproot.so" target-dir="app/src/main/jniLibs/arm64-v8a" />
         <source-file src="libs/arm64-v8a/libproot-userland.so" target-dir="app/src/main/jniLibs/arm64-v8a" />
         <source-file src="libs/arm64-v8a/libproot-loader.so" target-dir="app/src/main/jniLibs/arm64-v8a" />

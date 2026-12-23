@@ -1,5 +1,9 @@
 package com.aira.shell
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import org.apache.cordova.CallbackContext
 import org.apache.cordova.CordovaPlugin
 import org.apache.cordova.PluginResult
@@ -68,7 +72,26 @@ class AiraShellPlugin : CordovaPlugin() {
 
     private fun run(command: String, cwd: String, onChunk: ((String) -> Unit)?): JSONObject {
         if (command.trim() == "alpine install") return install(cwd)
+        if (command.trim() == "ball on") return result(startBall(), 0, cwd)
+        if (command.trim() == "ball off") {
+            val context = cordova.context
+            context.stopService(Intent(context, BallService::class.java))
+            return result("Floating ball band.", 0, cwd)
+        }
         return if (installed()) runAlpine(command, cwd, onChunk) else runAndroid(command, cwd, onChunk)
+    }
+
+    private fun startBall(): String {
+        val context = cordova.context
+        if (!Settings.canDrawOverlays(context)) {
+            // Pehli baar user ko permission deni hoti hai
+            context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return "Settings mein AIRA ko 'Display over other apps' allow karo, phir 'ball on' dobara likho."
+        }
+        val service = Intent(context, BallService::class.java)
+        if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service) else context.startService(service)
+        return "Floating ball chalu."
     }
 
     private fun installed() = ready.exists() && ready.readText() == version

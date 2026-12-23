@@ -345,6 +345,8 @@
 
     // Sirf user ke saaf command par chalta hai, model khud kuch run nahi karta
     function pluginCommand(value) {
+      const ball = value.match(/^(?:floating\s+)?ball\s+(on|off)$/i);
+      if (ball) return "ball " + ball[1].toLowerCase();
       let m = value.match(/^(?:plugin\s+install|install\s+plugin|git\s+clone)\s+(https:\/\/github\.com\/[\w.-]+\/[\w.-]+)\/?$/i);
       if (m) return "plugin install " + m[1];
       if (/^(?:plugin\s+list|list\s+plugins?)$/i.test(value)) return "plugin list";
