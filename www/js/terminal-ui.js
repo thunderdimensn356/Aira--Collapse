@@ -93,6 +93,7 @@
       printError("Pichli command abhi chal rahi hai.");
       return;
     }
+    window.AiraShell.resize(terminal.cols, terminal.rows);
     setBusy(true);
     // simple ls ko rangeen banao
     var command = /^ls\b[^|>;&]*$/.test(text) ? text.replace(/^ls/, "ls --color=always -C") : text;
@@ -117,8 +118,11 @@
 
   function setBusy(value) {
     busy = value;
-    var send = document.getElementById("airaTerminalSend");
-    if (send) send.textContent = value ? "Stop" : "Send";
+    var keys = document.getElementById("airaTerminalKeys");
+    if (keys) keys.hidden = !value;
+    // Program chalte waqt terminal par seedha type kar sakte hain
+    terminal.options.disableStdin = !value;
+    requestAnimationFrame(fit);
   }
 
   function recall(step) {
@@ -181,16 +185,33 @@
     terminal.writeln("");
 
     function sendCommand() {
-      if (busy) return;
       var value = input.value;
       input.value = "";
+      if (busy) {
+        window.AiraShell.input(value + "\r");
+        return;
+      }
       handleCommand(value);
       input.focus();
     }
 
-    send.addEventListener("click", function () {
-      if (busy) window.AiraShell.stop();
-      else sendCommand();
+    send.addEventListener("click", sendCommand);
+    terminal.onData(function (data) {
+      if (busy) window.AiraShell.input(data);
+    });
+
+    var KEYS = {
+      esc: "\x1b", tab: "\t", enter: "\r", up: "\x1b[A", down: "\x1b[B",
+      right: "\x1b[C", left: "\x1b[D", c: "\x03", d: "\x04", o: "\x0f", x: "\x18"
+    };
+    var keys = document.getElementById("airaTerminalKeys");
+    // Button dabane par keyboard band na ho
+    keys.addEventListener("pointerdown", function (event) { event.preventDefault(); });
+    keys.addEventListener("click", function (event) {
+      var key = event.target.getAttribute("data-key");
+      if (!key) return;
+      if (key === "stop") window.AiraShell.stop();
+      else window.AiraShell.input(KEYS[key]);
     });
     document.getElementById("airaTerminalUp").addEventListener("click", function () {
       recall(-1);

@@ -13,11 +13,32 @@ import java.util.concurrent.TimeUnit
 class AiraShellPlugin : CordovaPlugin() {
 
     @Volatile private var running: Process? = null
+    @Volatile private var cols = 80
+    @Volatile private var rows = 24
 
     override fun execute(action: String, args: JSONArray, callbackContext: CallbackContext): Boolean {
         if (action == "stop") {
             running?.destroyForcibly()
             callbackContext.success()
+            return true
+        }
+        if (action == "resize") {
+            cols = args.optInt(0, 80)
+            rows = args.optInt(1, 24)
+            callbackContext.success()
+            return true
+        }
+        if (action == "input") {
+            // Chalte program ko type kiya hua bhejo
+            val data = args.getString(0)
+            cordova.threadPool.execute {
+                try {
+                    running?.outputStream?.apply { write(data.toByteArray()); flush() }
+                } catch (e: java.io.IOException) {
+                    // Program band ho chuka hai
+                }
+                callbackContext.success()
+            }
             return true
         }
         if (action != "exec" && action != "stream") return false
@@ -78,6 +99,12 @@ class AiraShellPlugin : CordovaPlugin() {
             tool.outputStream().use { input.copyTo(it) }
         }
         tool.setExecutable(true, false)
+        val helper = File(rootfs, "usr/local/bin/aira-pty")
+        cordova.context.assets.open("aira/aira-pty.py").use { input ->
+            helper.outputStream().use { input.copyTo(it) }
+        }
+        // Interactive mode ke liye python3 chahiye
+        val interactive = onChunk != null && File(rootfs, "usr/bin/python3").exists()
         val pwd = File.createTempFile("aira", ".pwd", cache)
         try {
             val dir = if (cwd.startsWith("/") && File(rootfs, cwd).isDirectory) cwd else "/root"
@@ -90,8 +117,12 @@ class AiraShellPlugin : CordovaPlugin() {
                 "-r", rootfs.absolutePath,
                 "-b", "/dev", "-b", "/proc", "-b", "/sys",
                 "-b", "${cache.absolutePath}:/aira",
-                "-w", dir, "/bin/sh", "-c", script
+                "-w", dir
             )
+            if (interactive) {
+                builder.command().addAll(listOf("/usr/bin/python3", "/usr/local/bin/aira-pty", "$cols", "$rows"))
+            }
+            builder.command().addAll(listOf("/bin/sh", "-c", script))
             val env = builder.environment()
             env.clear()
             env["PROOT_TMP_DIR"] = cache.absolutePath
@@ -102,8 +133,10 @@ class AiraShellPlugin : CordovaPlugin() {
             env["TMPDIR"] = "/tmp"
             env["TERM"] = "xterm-256color"
             env["PYTHONUNBUFFERED"] = "1"
+            env["PAGER"] = "cat"
+            env["GIT_PAGER"] = "cat"
             // apk add ko time lagta hai
-            val (text, code) = collect(builder, if (onChunk == null) 600 else 1800, onChunk)
+            val (text, code) = collect(builder, if (onChunk == null) 600 else 10800, onChunk, interactive)
             return result(text, code, pwd.readText().trim().ifEmpty { dir })
         } finally {
             pwd.delete()
@@ -136,10 +169,10 @@ class AiraShellPlugin : CordovaPlugin() {
         }
     }
 
-    private fun stream(builder: ProcessBuilder, seconds: Long, onChunk: (String) -> Unit): Pair<String, Int> {
+    private fun stream(builder: ProcessBuilder, seconds: Long, onChunk: (String) -> Unit, keepInput: Boolean): Pair<String, Int> {
         val process = builder.redirectErrorStream(true).start()
         running = process
-        process.outputStream.close()
+        if (!keepInput) process.outputStream.close()
         val reader = Thread {
             try {
                 val input = process.inputStream.reader(Charsets.UTF_8)
@@ -161,8 +194,8 @@ class AiraShellPlugin : CordovaPlugin() {
         return Pair("", if (finished) process.waitFor() else 124)
     }
 
-    private fun collect(builder: ProcessBuilder, seconds: Long, onChunk: ((String) -> Unit)? = null): Pair<String, Int> {
-        if (onChunk != null) return stream(builder, seconds, onChunk)
+    private fun collect(builder: ProcessBuilder, seconds: Long, onChunk: ((String) -> Unit)? = null, keepInput: Boolean = false): Pair<String, Int> {
+        if (onChunk != null) return stream(builder, seconds, onChunk, keepInput)
         val out = File.createTempFile("aira", ".out", cordova.context.cacheDir)
         try {
             val process = builder.redirectErrorStream(true).redirectOutput(out).start()

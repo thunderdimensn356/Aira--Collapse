@@ -2,6 +2,12 @@ module.exports = {
     stream: function (command, cwd, success, error) {
         cordova.exec(success, error, "AiraShell", "stream", [command, cwd || ""]);
     },
+    input: function (data) {
+        cordova.exec(null, null, "AiraShell", "input", [data]);
+    },
+    resize: function (cols, rows) {
+        cordova.exec(null, null, "AiraShell", "resize", [cols, rows]);
+    },
     stop: function () {
         cordova.exec(null, null, "AiraShell", "stop", []);
     },

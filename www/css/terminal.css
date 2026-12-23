@@ -161,3 +161,22 @@
     transition: none !important;
   }
 }
+
+.aira-terminal-keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 12px 0;
+}
+.aira-terminal-keys[hidden] { display: none; }
+.aira-terminal-keys button {
+  flex-shrink: 0;
+  min-width: 40px;
+  padding: 8px 10px;
+  border: 1px solid #d9dce2;
+  border-radius: 8px;
+  background: #fff;
+  color: #14161a;
+  font: 12px ui-monospace, monospace;
+}
