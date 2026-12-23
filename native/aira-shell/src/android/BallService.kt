@@ -164,7 +164,7 @@ class BallService : Service() {
     private var lastX = 0
     private var lastY = 0
 
-    private fun listen() {
+    private fun listen(retry: Boolean = true) {
         if (thinking) {
             show("Soch rahi hoon…")
             return
@@ -188,6 +188,11 @@ class BallService : Service() {
                 }
                 override fun onError(error: Int) {
                     stopListening()
+                    // 5 = client error, 8 = busy: ek baar khud dobara koshish
+                    if (retry && (error == 5 || error == 8)) {
+                        handler.postDelayed({ if (panel != null && recognizer == null) listen(false) }, 500)
+                        return
+                    }
                     show("Sun nahi paayi (error $error). Ball dobara dabao.", 4000)
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}

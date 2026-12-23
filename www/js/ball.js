@@ -13,6 +13,21 @@ document.addEventListener("deviceready", function () {
       show("Jawab nahi ban paaya: " + String(error), true);
     };
 
+    // Plugin wale sawal ka jawab files se, model naam bana deta hai
+    if (/plug.?in/i.test(said)) {
+      window.AiraShell.exec("plugin list", "", function (list) {
+        const words = said.toLowerCase().split(/[^a-z0-9._-]+/);
+        const name = list.output.split("\n").find(function (n) {
+          return /^[\w.-]+$/.test(n) && words.indexOf(n.toLowerCase()) !== -1;
+        });
+        if (!name) return show(list.output.trim(), true);
+        window.AiraShell.exec("plugin info " + name, "", function (info) {
+          show(info.output.trim(), true);
+        }, fail);
+      }, fail);
+      return;
+    }
+
     window.AiraLiteRTLM.initialize(function () {
       window.AiraLiteRTLM.sendMessage("Chhota jawab do (2-3 line). " + said, function (chunk) {
         if (!chunk) return show(text.trim() || "Koi jawab nahi mila.", true);
