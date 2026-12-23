@@ -50,8 +50,21 @@ jobs:
           grep -q 'com.aira.webengine.AiraWeb' platforms/android/platform_www/cordova_plugins.js
           grep -q 'com.aira.litertlm' platforms/android/platform_www/cordova_plugins.js
 
+      - name: Use fixed signing key
+        env:
+          KEY: ${{ secrets.AIRA_KEYSTORE }}
+        run: |
+          test -n "$KEY" || { echo "::error::AIRA_KEYSTORE secret nahi mila"; exit 1; }
+          mkdir -p "$HOME/.android"
+          echo "$KEY" | base64 -d > "$HOME/.android/debug.keystore"
+          echo "ANDROID_USER_HOME=$HOME/.android" >> "$GITHUB_ENV"
+
       - name: Build Debug APK
         run: npx cordova build android --debug
+
+      - name: Show APK signature
+        run: |
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs platforms/android/app/build/outputs/apk/debug/app-debug.apk | grep -i 'SHA-256'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
