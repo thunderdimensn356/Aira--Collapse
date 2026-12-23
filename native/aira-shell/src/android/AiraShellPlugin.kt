@@ -2,6 +2,7 @@ package com.aira.shell
 
 import org.apache.cordova.CallbackContext
 import org.apache.cordova.CordovaPlugin
+import org.apache.cordova.PluginResult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -11,13 +12,26 @@ import java.util.concurrent.TimeUnit
 
 class AiraShellPlugin : CordovaPlugin() {
 
+    @Volatile private var running: Process? = null
+
     override fun execute(action: String, args: JSONArray, callbackContext: CallbackContext): Boolean {
-        if (action != "exec") return false
+        if (action == "stop") {
+            running?.destroyForcibly()
+            callbackContext.success()
+            return true
+        }
+        if (action != "exec" && action != "stream") return false
         val command = args.getString(0)
         val cwd = args.optString(1)
+        // stream: output aate hi terminal ko bhejo
+        val onChunk: ((String) -> Unit)? = if (action != "stream") null else { chunk ->
+            val part = PluginResult(PluginResult.Status.OK, JSONObject().put("chunk", chunk))
+            part.keepCallback = true
+            callbackContext.sendPluginResult(part)
+        }
         cordova.threadPool.execute {
             try {
-                callbackContext.success(run(command, cwd))
+                callbackContext.success(run(command, cwd, onChunk))
             } catch (e: Exception) {
                 callbackContext.error(e.message ?: "Shell error")
             }
@@ -31,14 +45,14 @@ class AiraShellPlugin : CordovaPlugin() {
     private val ready get() = File(base, "alpine.ok")
     private val nativeDir get() = cordova.context.applicationInfo.nativeLibraryDir
 
-    private fun run(command: String, cwd: String): JSONObject {
+    private fun run(command: String, cwd: String, onChunk: ((String) -> Unit)?): JSONObject {
         if (command.trim() == "alpine install") return install(cwd)
-        return if (installed()) runAlpine(command, cwd) else runAndroid(command, cwd)
+        return if (installed()) runAlpine(command, cwd, onChunk) else runAndroid(command, cwd, onChunk)
     }
 
     private fun installed() = ready.exists() && ready.readText() == version
 
-    private fun runAndroid(command: String, cwd: String): JSONObject {
+    private fun runAndroid(command: String, cwd: String, onChunk: ((String) -> Unit)?): JSONObject {
         val home = File(base, "home").apply { mkdirs() }
         val dir = File(cwd).takeIf { cwd.isNotEmpty() && it.isDirectory } ?: home
         val pwd = File.createTempFile("aira", ".pwd", cordova.context.cacheDir)
@@ -48,14 +62,14 @@ class AiraShellPlugin : CordovaPlugin() {
             builder.environment()["HOME"] = home.absolutePath
             builder.environment()["TMPDIR"] = cordova.context.cacheDir.absolutePath
             builder.environment()["AIRA_PWD"] = pwd.absolutePath
-            val (text, code) = collect(builder, 30)
+            val (text, code) = collect(builder, if (onChunk == null) 30 else 1800, onChunk)
             return result(text, code, pwd.readText().trim().ifEmpty { dir.absolutePath })
         } finally {
             pwd.delete()
         }
     }
 
-    private fun runAlpine(command: String, cwd: String): JSONObject {
+    private fun runAlpine(command: String, cwd: String, onChunk: ((String) -> Unit)?): JSONObject {
         val cache = cordova.context.cacheDir
         // "plugin" command ko Alpine ke andar copy karo
         val tool = File(rootfs, "usr/local/bin/plugin")
@@ -86,9 +100,10 @@ class AiraShellPlugin : CordovaPlugin() {
             env["HOME"] = "/root"
             env["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             env["TMPDIR"] = "/tmp"
-            env["TERM"] = "dumb"
+            env["TERM"] = "xterm-256color"
+            env["PYTHONUNBUFFERED"] = "1"
             // apk add ko time lagta hai
-            val (text, code) = collect(builder, 600)
+            val (text, code) = collect(builder, if (onChunk == null) 600 else 1800, onChunk)
             return result(text, code, pwd.readText().trim().ifEmpty { dir })
         } finally {
             pwd.delete()
@@ -121,7 +136,33 @@ class AiraShellPlugin : CordovaPlugin() {
         }
     }
 
-    private fun collect(builder: ProcessBuilder, seconds: Long): Pair<String, Int> {
+    private fun stream(builder: ProcessBuilder, seconds: Long, onChunk: (String) -> Unit): Pair<String, Int> {
+        val process = builder.redirectErrorStream(true).start()
+        running = process
+        process.outputStream.close()
+        val reader = Thread {
+            try {
+                val input = process.inputStream.reader(Charsets.UTF_8)
+                val buffer = CharArray(4096)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    onChunk(String(buffer, 0, n))
+                }
+            } catch (e: java.io.IOException) {
+                // Stop dabane par stream band ho jati hai
+            }
+        }
+        reader.start()
+        val finished = process.waitFor(seconds, TimeUnit.SECONDS)
+        if (!finished) process.destroyForcibly()
+        reader.join(2000)
+        running = null
+        return Pair("", if (finished) process.waitFor() else 124)
+    }
+
+    private fun collect(builder: ProcessBuilder, seconds: Long, onChunk: ((String) -> Unit)? = null): Pair<String, Int> {
+        if (onChunk != null) return stream(builder, seconds, onChunk)
         val out = File.createTempFile("aira", ".out", cordova.context.cacheDir)
         try {
             val process = builder.redirectErrorStream(true).redirectOutput(out).start()

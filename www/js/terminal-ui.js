@@ -63,7 +63,9 @@
       return;
     }
 
-    printUser(text);
+    if (history[history.length - 1] !== text) history.push(text);
+    at = history.length;
+    printUser((cwd.startsWith("/root") ? "~" + cwd.slice(5) : cwd) + " $ " + text);
 
     if (text.toLowerCase() === "/help") {
       printTool("/help  /clear  · shell: ls, cd, pwd, cat, mkdir, rm");
@@ -91,17 +93,39 @@
       printError("Pichli command abhi chal rahi hai.");
       return;
     }
-    busy = true;
-    window.AiraShell.exec(text, cwd, function (result) {
-      busy = false;
+    setBusy(true);
+    // simple ls ko rangeen banao
+    var command = /^ls\b[^|>;&]*$/.test(text) ? text.replace(/^ls/, "ls --color=always -C") : text;
+    window.AiraShell.stream(command, cwd, function (result) {
+      if (typeof result.chunk === "string") {
+        terminal.write(result.chunk);
+        return;
+      }
+      setBusy(false);
       cwd = result.cwd;
       if (result.output) terminal.writeln(result.output.replace(/\n$/, ""));
-      if (result.code !== 0) printTool("exit " + result.code);
-      terminal.writeln("");
+      if (result.code !== 0) printError("exit " + result.code);
+      else terminal.writeln("");
     }, function (message) {
-      busy = false;
+      setBusy(false);
       printError(String(message));
     });
+  }
+
+  var history = [];
+  var at = 0;
+
+  function setBusy(value) {
+    busy = value;
+    var send = document.getElementById("airaTerminalSend");
+    if (send) send.textContent = value ? "Stop" : "Send";
+  }
+
+  function recall(step) {
+    var input = document.getElementById("airaTerminalInput");
+    at = Math.max(0, Math.min(history.length, at + step));
+    input.value = history[at] || "";
+    input.focus();
   }
 
   function initialize() {
@@ -157,15 +181,26 @@
     terminal.writeln("");
 
     function sendCommand() {
+      if (busy) return;
       var value = input.value;
       input.value = "";
       handleCommand(value);
       input.focus();
     }
 
-    send.addEventListener("click", sendCommand);
+    send.addEventListener("click", function () {
+      if (busy) window.AiraShell.stop();
+      else sendCommand();
+    });
+    document.getElementById("airaTerminalUp").addEventListener("click", function () {
+      recall(-1);
+    });
 
     input.addEventListener("keydown", function (event) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        recall(event.key === "ArrowUp" ? -1 : 1);
+      }
       if (event.key === "Enter") {
         event.preventDefault();
         sendCommand();
