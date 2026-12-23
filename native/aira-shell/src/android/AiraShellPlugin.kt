@@ -1,5 +1,6 @@
 package com.aira.shell
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -23,6 +24,19 @@ class AiraShellPlugin : CordovaPlugin() {
     override fun execute(action: String, args: JSONArray, callbackContext: CallbackContext): Boolean {
         if (action == "stop") {
             running?.destroyForcibly()
+            callbackContext.success()
+            return true
+        }
+        if (action == "ballListen") {
+            BallService.onHeard = { said ->
+                val result = PluginResult(PluginResult.Status.OK, said)
+                result.keepCallback = true
+                callbackContext.sendPluginResult(result)
+            }
+            return true
+        }
+        if (action == "ballAnswer") {
+            BallService.instance?.answer(args.getString(0), args.getBoolean(1))
             callbackContext.success()
             return true
         }
@@ -88,6 +102,10 @@ class AiraShellPlugin : CordovaPlugin() {
             context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return "Settings mein AIRA ko 'Display over other apps' allow karo, phir 'ball on' dobara likho."
+        }
+        if (!cordova.hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            cordova.requestPermission(this, 11, Manifest.permission.RECORD_AUDIO)
+            return "Mic ki permission allow karo, phir 'ball on' dobara likho."
         }
         val service = Intent(context, BallService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service) else context.startService(service)

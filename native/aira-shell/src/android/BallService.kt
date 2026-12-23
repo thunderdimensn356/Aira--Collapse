@@ -11,6 +11,10 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -27,6 +31,16 @@ import android.widget.TextView
 import kotlin.math.abs
 
 class BallService : Service() {
+
+    companion object {
+        @Volatile var instance: BallService? = null
+        // App (WebView) yahan sunti hai taaki Gemma se jawab le
+        @Volatile var onHeard: ((String) -> Unit)? = null
+    }
+
+    private var recognizer: SpeechRecognizer? = null
+    private var card: TextView? = null
+    private var thinking = false
 
     private lateinit var windows: WindowManager
     private var ball: View? = null
@@ -47,9 +61,12 @@ class BallService : Service() {
         }
         windows = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         showBall()
+        instance = this
     }
 
     override fun onDestroy() {
+        instance = null
+        stopListening()
         hidePanel()
         ball?.let { windows.removeView(it) }
         ball = null
@@ -69,7 +86,8 @@ class BallService : Service() {
             .setContentTitle("AIRA floating ball on hai")
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            startForeground(7, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else {
             startForeground(7, note)
         }
@@ -127,7 +145,14 @@ class BallService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
-                    if (panel == null) showPanel(place.x, place.y) else hidePanel()
+                    if (panel == null) {
+                        lastX = place.x
+                        lastY = place.y
+                        listen()
+                    } else {
+                        stopListening()
+                        hidePanel()
+                    }
                 }
             }
             true
@@ -136,39 +161,124 @@ class BallService : Service() {
         ball = view
     }
 
-    private fun showPanel(ballX: Int, ballY: Int) {
-        val width = dp(104)
-        val onLeft = ballX < resources.displayMetrics.widthPixels / 2
-        val card = TextView(this).apply {
-            text = SpannableString("●  Yes sir").apply {
-                setSpan(ForegroundColorSpan(Color.parseColor("#2F4BFF")), 0, 1, 0)
-                setSpan(RelativeSizeSpan(0.7f), 0, 1, 0)
-            }
+    private var lastX = 0
+    private var lastY = 0
+
+    private fun listen() {
+        if (thinking) {
+            show("Soch rahi hoon…")
+            return
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            show("Phone mein speech service nahi mili.", 4000)
+            return
+        }
+        stopListening()
+        show("Yes sir, boliye…")
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onResults(results: Bundle) {
+                    val said = first(results)
+                    stopListening()
+                    if (said.isEmpty()) show("Kuch sunai nahi diya.", 3000) else heard(said)
+                }
+                override fun onPartialResults(partial: Bundle) {
+                    val said = first(partial)
+                    if (said.isNotEmpty()) show(said)
+                }
+                override fun onError(error: Int) {
+                    stopListening()
+                    show("Sun nahi paayi (error $error). Ball dobara dabao.", 4000)
+                }
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true))
+        }
+    }
+
+    private fun first(bundle: Bundle) =
+        bundle.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+
+    private fun heard(said: String) {
+        val send = onHeard
+        if (send == null) {
+            show("AIRA app band hai. Use ek baar kholo.", 4000)
+            return
+        }
+        thinking = true
+        show("Tum: $said\n\nSoch rahi hoon…")
+        send(said)
+    }
+
+    // App se jawab (tukdon mein badhta hua poora text)
+    fun answer(text: String, done: Boolean) {
+        handler.post {
+            if (done) thinking = false
+            if (panel != null) show(text)
+            else if (done) show(text)
+        }
+    }
+
+    private fun stopListening() {
+        recognizer?.destroy()
+        recognizer = null
+    }
+
+    private fun show(message: String, hideAfter: Long = 0) {
+        handler.removeCallbacks(hide)
+        val text = SpannableString("●  $message").apply {
+            setSpan(ForegroundColorSpan(Color.parseColor("#2F4BFF")), 0, 1, 0)
+            setSpan(RelativeSizeSpan(0.7f), 0, 1, 0)
+        }
+        if (panel == null) addPanel()
+        card?.text = text
+        if (hideAfter > 0) handler.postDelayed(hide, hideAfter)
+    }
+
+    private fun addPanel() {
+        val width = dp(230)
+        val onLeft = lastX < resources.displayMetrics.widthPixels / 2
+        val view = TextView(this).apply {
             textSize = 14f
+            maxLines = 12
             setTextColor(Color.parseColor("#14161A"))
-            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
                 setColor(Color.WHITE)
                 setStroke(dp(1), Color.parseColor("#E2E4EA"))
             }
+            setOnClickListener {
+                stopListening()
+                hidePanel()
+            }
         }
-        // Card ball ki taraf se slide hokar aata hai
-        val holder = FrameLayout(this).apply { addView(card, FrameLayout.LayoutParams(width, dp(36))) }
-        val place = params(width, dp(36)).apply {
-            x = if (onLeft) ballX + dp(50) else ballX - width - dp(6)
-            y = ballY + dp(4)
+        val holder = FrameLayout(this).apply {
+            addView(view, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
-        card.translationX = (if (onLeft) -width else width).toFloat()
+        val place = params(width, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+            x = if (onLeft) lastX + dp(50) else lastX - width - dp(6)
+            y = lastY
+        }
+        view.translationX = (if (onLeft) -width else width).toFloat()
         windows.addView(holder, place)
-        card.animate().translationX(0f).setDuration(220).start()
+        view.animate().translationX(0f).setDuration(220).start()
+        card = view
         panel = holder
-        handler.postDelayed(hide, 2000)
     }
 
     private fun hidePanel() {
         handler.removeCallbacks(hide)
         panel?.let { windows.removeView(it) }
         panel = null
+        card = null
     }
 }
