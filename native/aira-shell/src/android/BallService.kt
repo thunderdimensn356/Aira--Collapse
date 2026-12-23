@@ -14,6 +14,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -87,16 +90,17 @@ class BallService : Service() {
     private fun showBall() {
         val view = TextView(this).apply {
             text = "A"
-            textSize = 22f
+            textSize = 16f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#5A72FF"), Color.parseColor("#14161A"))).apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#14161A"))
-                setStroke(dp(2), Color.parseColor("#2F4BFF"))
+                setStroke(dp(1), Color.parseColor("#66FFFFFF"))
             }
+            alpha = 0.92f
         }
-        val place = params(dp(56), dp(56)).apply { x = dp(8); y = dp(180) }
+        val place = params(dp(44), dp(44)).apply { x = dp(8); y = dp(180) }
         var startX = 0
         var startY = 0
         var touchX = 0f
@@ -133,29 +137,33 @@ class BallService : Service() {
     }
 
     private fun showPanel(ballX: Int, ballY: Int) {
-        val width = dp(180)
+        val width = dp(104)
         val onLeft = ballX < resources.displayMetrics.widthPixels / 2
         val card = TextView(this).apply {
-            text = "Yes sir"
-            textSize = 18f
-            setTextColor(Color.WHITE)
+            text = SpannableString("●  Yes sir").apply {
+                setSpan(ForegroundColorSpan(Color.parseColor("#2F4BFF")), 0, 1, 0)
+                setSpan(RelativeSizeSpan(0.7f), 0, 1, 0)
+            }
+            textSize = 14f
+            setTextColor(Color.parseColor("#14161A"))
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor("#14161A"))
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.WHITE)
+                setStroke(dp(1), Color.parseColor("#E2E4EA"))
             }
         }
         // Card ball ki taraf se slide hokar aata hai
-        val holder = FrameLayout(this).apply { addView(card, FrameLayout.LayoutParams(width, dp(56))) }
-        val place = params(width, dp(56)).apply {
-            x = if (onLeft) ballX + dp(64) else ballX - width - dp(8)
-            y = ballY
+        val holder = FrameLayout(this).apply { addView(card, FrameLayout.LayoutParams(width, dp(36))) }
+        val place = params(width, dp(36)).apply {
+            x = if (onLeft) ballX + dp(50) else ballX - width - dp(6)
+            y = ballY + dp(4)
         }
         card.translationX = (if (onLeft) -width else width).toFloat()
         windows.addView(holder, place)
         card.animate().translationX(0f).setDuration(220).start()
         panel = holder
-        handler.postDelayed(hide, 3000)
+        handler.postDelayed(hide, 2000)
     }
 
     private fun hidePanel() {
