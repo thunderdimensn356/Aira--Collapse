@@ -43,6 +43,24 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "phone") {
+            val name = args.getString(0)
+            val service = ControlService.instance
+            if (name == "setup" || service == null) {
+                cordova.context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                callbackContext.success("Accessibility mein 'AIRA phone control' on karo, phir command dobara do.")
+                return true
+            }
+            cordova.activity.runOnUiThread {
+                try {
+                    callbackContext.success(service.perform(name, args.getString(1), args.getBoolean(2)))
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "Phone control error")
+                }
+            }
+            return true
+        }
         if (action == "ballListen") {
             BallService.onHeard = { said ->
                 val result = PluginResult(PluginResult.Status.OK, said)

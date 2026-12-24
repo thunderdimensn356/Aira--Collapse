@@ -455,6 +455,16 @@
         return;
       }
 
+      const action = window.AiraControl && window.AiraControl.handle(value);
+      if (action) {
+        const reply = await action;
+        typing.remove();
+        await typeText(addAIMessage(), reply);
+        busy = false;
+        send.disabled = false;
+        return;
+      }
+
       if (/^api( settings)?$/i.test(value) && window.AiraApi) {
         typing.remove();
         window.AiraApi.open();

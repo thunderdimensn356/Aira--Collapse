@@ -1,0 +1,112 @@
+package com.aira.shell
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+
+// Phone control: sirf tay actions, user ke command par
+class ControlService : AccessibilityService() {
+
+    companion object {
+        @Volatile var instance: ControlService? = null
+        private val RISKY = Regex("\\b(send|pay|delete|buy|order|confirm|remove|uninstall|transfer|bhejo|post)\\b",
+            RegexOption.IGNORE_CASE)
+    }
+
+    override fun onServiceConnected() { instance = this }
+    override fun onUnbind(intent: Intent?): Boolean {
+        instance = null
+        return super.onUnbind(intent)
+    }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+    override fun onInterrupt() {}
+
+    fun perform(action: String, arg: String, confirmed: Boolean): String = when (action) {
+        "open" -> open(arg)
+        "back" -> done(performGlobalAction(GLOBAL_ACTION_BACK), "Back.")
+        "home" -> done(performGlobalAction(GLOBAL_ACTION_HOME), "Home.")
+        "recents" -> done(performGlobalAction(GLOBAL_ACTION_RECENTS), "Recent apps.")
+        "notifications" -> done(performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS), "Notifications.")
+        "down" -> swipe(0.7f, 0.3f)
+        "up" -> swipe(0.3f, 0.7f)
+        "tap" -> tap(arg, confirmed)
+        "type" -> type(arg)
+        "screen" -> nodes().filterNot { it.isPassword }.map { label(it) }.filter { it.isNotBlank() }
+            .distinct().take(30).joinToString("\n").ifEmpty { "Screen par padhne layak kuch nahi mila." }
+        else -> "Ye command nahi aati."
+    }
+
+    private fun done(ok: Boolean, text: String) = if (ok) text else "Nahi ho paaya."
+
+    private fun open(name: String): String {
+        val wanted = name.lowercase().replace(" ", "")
+        val apps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+        val list = apps.map { it to it.loadLabel(packageManager).toString().lowercase().replace(" ", "") }
+        val app = list.firstOrNull { it.second == wanted } ?: list.firstOrNull { it.second.startsWith(wanted) }
+            ?: return "'$name' naam ki app nahi mili."
+        val launch = packageManager.getLaunchIntentForPackage(app.first.activityInfo.packageName)
+            ?: return "Ye app khul nahi sakti."
+        startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return "$name khol rahi hoon."
+    }
+
+    private fun nodes(): List<AccessibilityNodeInfo> {
+        val found = mutableListOf<AccessibilityNodeInfo>()
+        fun walk(node: AccessibilityNodeInfo?) {
+            if (node == null || found.size > 600) return
+            if (node.isVisibleToUser) found.add(node)
+            for (i in 0 until node.childCount) walk(node.getChild(i))
+        }
+        walk(rootInActiveWindow)
+        return found
+    }
+
+    private fun label(node: AccessibilityNodeInfo) =
+        (node.text ?: node.contentDescription ?: "").toString().trim()
+
+    private fun tap(name: String, confirmed: Boolean): String {
+        val all = nodes()
+        val node = all.firstOrNull { label(it).equals(name, true) }
+            ?: all.firstOrNull { label(it).contains(name, true) }
+            ?: return "Screen par '$name' nahi mila."
+        if (!confirmed && RISKY.containsMatchIn("$name ${label(node)}")) return "CONFIRM"
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "'$name' daba diya."
+        val box = Rect()
+        node.getBoundsInScreen(box)
+        val path = Path().apply { moveTo(box.exactCenterX(), box.exactCenterY()) }
+        return done(gesture(path, 60), "'$name' par tap kiya.")
+    }
+
+    private fun type(text: String): String {
+        val field = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: nodes().firstOrNull { it.isEditable }
+            ?: return "Likhne ki jagah nahi mili. Pehle box par tap karo."
+        if (field.isPassword) return "Password box mein main nahi likhti."
+        val data = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        return done(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, data), "Likh diya.")
+    }
+
+    private fun swipe(from: Float, to: Float): String {
+        val size = resources.displayMetrics
+        val x = size.widthPixels / 2f
+        val path = Path().apply {
+            moveTo(x, size.heightPixels * from)
+            lineTo(x, size.heightPixels * to)
+        }
+        return done(gesture(path, 300), "Scroll kiya.")
+    }
+
+    private fun gesture(path: Path, millis: Long) = dispatchGesture(
+        GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, millis)).build(), null, null)
+}

@@ -13,6 +13,9 @@ document.addEventListener("deviceready", function () {
       show("Jawab nahi ban paaya: " + String(error), true);
     };
 
+    const action = window.AiraControl && window.AiraControl.handle(said);
+    if (action) return action.then(function (reply) { show(reply, true); });
+
     // Plugin wale sawal ka jawab files se, model naam bana deta hai
     if (/plug.?in/i.test(said)) {
       window.AiraShell.exec("plugin list", "", function (list) {
