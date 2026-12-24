@@ -87,6 +87,9 @@
     const low = t.toLowerCase();
     let m;
     if (/^phone (on|control)$/.test(low)) return ["setup", ""];
+    if (/\b(camera|selfie)\b.*\b(dekh|dekho|batao|kya|see|look)\b|\b(dekh|dekho|see|look)\b.*\b(camera|selfie)\b|^mujhe dekho/.test(low)) {
+      return ["camera", /front|selfie|mujhe/.test(low), t];
+    }
     if (/^(go )?back( jao| karo)?$/.test(low)) return ["back", ""];
     if (/^(go )?home( jao| par jao| screen)?$/.test(low)) return ["home", ""];
     if (/^recent( apps)?( kholo| dikhao)?$/.test(low)) return ["recents", ""];
@@ -138,6 +141,12 @@
     }
     pending = null;
     if (command && command[0] === "look") return look(command[1]);
+    if (command && command[0] === "camera") {
+      return new Promise(function (resolve) {
+        cordova.exec(resolve, function (error) { resolve(String(error)); },
+          "AiraShell", "camera", [command[1], command[2]]);
+      });
+    }
     if (command) return repeat(command, confirmed);
     // Phone wali baat ho par samajh na aaye, to model ko jhooth bolne mat do
     if (/\b(scro+l+|swipe|click|tap)\b/i.test(text) && /\b(karo|kar do|down|up)\b/i.test(text)) {

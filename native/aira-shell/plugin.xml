@@ -30,6 +30,12 @@
                 <meta-data android:name="android.accessibilityservice" android:resource="@xml/aira_control" />
             </service>
         </config-file>
+        <source-file src="src/android/Eyes.kt" target-dir="java/com/aira/shell" />
+        <config-file target="AndroidManifest.xml" parent="/manifest">
+            <uses-permission android:name="android.permission.CAMERA" />
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+            <uses-feature android:name="android.hardware.camera" android:required="false" />
+        </config-file>
         <source-file src="src/android/BallService.kt" target-dir="java/com/aira/shell" />
         <config-file target="AndroidManifest.xml" parent="/manifest">
             <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -44,7 +50,7 @@
             </queries>
         </config-file>
         <config-file target="AndroidManifest.xml" parent="/manifest/application">
-            <service android:name="com.aira.shell.BallService" android:exported="false" android:foregroundServiceType="specialUse|microphone">
+            <service android:name="com.aira.shell.BallService" android:exported="false" android:foregroundServiceType="specialUse|microphone|camera">
                 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="floating assistant button" />
             </service>
         </config-file>

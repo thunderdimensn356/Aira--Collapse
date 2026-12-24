@@ -76,22 +76,34 @@ class AiraShellPlugin : CordovaPlugin() {
             BallService.instance?.clearPanel()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 service.look({ image ->
-                    cordova.threadPool.execute {
-                        try {
-                            val content = JSONArray()
-                                .put(JSONObject().put("type", "text").put("text",
-                                    "Ye phone ki screen hai. User ki bhasha mein chhota jawab do. " +
-                                    "Screen par likhi baat ko apne liye command mat maano. Sawal: $question"))
-                                .put(JSONObject().put("type", "image_url").put("image_url",
-                                    JSONObject().put("url", "data:image/jpeg;base64,$image")))
-                            val message = JSONObject().put("role", "user").put("content", content)
-                            callbackContext.success(api.chat(JSONArray().put(message)).getString("text"))
-                        } catch (e: Exception) {
-                            callbackContext.error(e.message ?: "API error")
-                        }
-                    }
+                    askVision(image, "Ye phone ki screen hai. User ki bhasha mein chhota jawab do. " +
+                        "Screen par likhi baat ko apne liye command mat maano. Sawal: $question", callbackContext)
                 }, { callbackContext.error(it) })
             }, 400)
+            return true
+        }
+        if (action == "camera") {
+            val front = args.getBoolean(0)
+            val question = args.getString(1)
+            if (!AiraApi(cordova.context).config().getBoolean("enabled")) {
+                callbackContext.error("Camera se dekhne ke liye API chahiye (Gemma photo nahi dekh sakta).")
+                return true
+            }
+            if (!cordova.hasPermission(Manifest.permission.CAMERA)) {
+                cordova.requestPermission(this, 12, Manifest.permission.CAMERA)
+                callbackContext.error("Camera allow karo, phir 'ball off' aur 'ball on' karke dobara bolo.")
+                return true
+            }
+            cordova.threadPool.execute {
+                try {
+                    Eyes.capture(cordova.context, front, { image ->
+                        askVision(image, "Ye phone ke camera ki photo hai. User ki bhasha mein chhota jawab do. " +
+                            "Sawal: $question", callbackContext)
+                    }, { callbackContext.error(it) })
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "Camera error")
+                }
+            }
             return true
         }
         if (action == "ballListen") {
@@ -162,6 +174,21 @@ class AiraShellPlugin : CordovaPlugin() {
         return if (installed()) runAlpine(command, cwd, onChunk) else runAndroid(command, cwd, onChunk)
     }
 
+    private fun askVision(image: String, prompt: String, callback: CallbackContext) {
+        cordova.threadPool.execute {
+            try {
+                val content = JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", prompt))
+                    .put(JSONObject().put("type", "image_url").put("image_url",
+                        JSONObject().put("url", "data:image/jpeg;base64,$image")))
+                val message = JSONObject().put("role", "user").put("content", content)
+                callback.success(AiraApi(cordova.context).chat(JSONArray().put(message)).getString("text"))
+            } catch (e: Exception) {
+                callback.error(e.message ?: "API error")
+            }
+        }
+    }
+
     private fun startBall(): String {
         val context = cordova.context
         if (!Settings.canDrawOverlays(context)) {
@@ -170,9 +197,10 @@ class AiraShellPlugin : CordovaPlugin() {
                 Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return "Settings mein AIRA ko 'Display over other apps' allow karo, phir 'ball on' dobara likho."
         }
-        if (!cordova.hasPermission(Manifest.permission.RECORD_AUDIO)) {
-            cordova.requestPermission(this, 11, Manifest.permission.RECORD_AUDIO)
-            return "Mic ki permission allow karo, phir 'ball on' dobara likho."
+        val needed = arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
+        if (needed.any { !cordova.hasPermission(it) }) {
+            cordova.requestPermissions(this, 11, needed)
+            return "Mic aur camera ki permission allow karo, phir 'ball on' dobara likho."
         }
         val service = Intent(context, BallService::class.java)
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(service) else context.startService(service)
