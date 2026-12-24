@@ -223,6 +223,11 @@ class BallService : Service() {
         send(said)
     }
 
+    // Screenshot se pehle card hatao, taaki woh tasveer mein na aaye
+    fun clearPanel() {
+        handler.post { hidePanel() }
+    }
+
     // App se jawab (tukdon mein badhta hua poora text)
     fun answer(text: String, done: Boolean) {
         handler.post {

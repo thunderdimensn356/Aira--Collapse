@@ -20,6 +20,7 @@
     const t = text.trim().replace(/[.!?]+$/, "");
     const low = t.toLowerCase();
     let m;
+    if (/^(screen )?(dekho|dekh)( |$)|screen (par|pe) kya (dikh|dikhta)|^ye kya (dikh|hai screen)/.test(low)) return ["look", t];
     if (/^phone (on|control)$/.test(low)) return ["setup", ""];
     if (/^(go )?back( jao| karo)?$/.test(low)) return ["back", ""];
     if (/^(go )?home( jao| par jao| screen)?$/.test(low)) return ["home", ""];
@@ -38,7 +39,8 @@
   function run(command, confirmed) {
     return new Promise(function (resolve) {
       cordova.exec(resolve, function (error) { resolve(String(error)); },
-        "AiraShell", "phone", [command[0], command[1], confirmed]);
+        "AiraShell", command[0] === "look" ? "look" : "phone",
+        command[0] === "look" ? [command[1]] : [command[0], command[1], confirmed]);
     });
   }
 

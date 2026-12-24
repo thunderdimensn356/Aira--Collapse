@@ -3,9 +3,14 @@ package com.aira.shell
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
+import android.util.Base64
+import android.view.Display
+import java.io.ByteArrayOutputStream
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -39,6 +44,26 @@ class ControlService : AccessibilityService() {
         "screen" -> nodes().filterNot { it.isPassword }.map { label(it) }.filter { it.isNotBlank() }
             .distinct().take(30).joinToString("\n").ifEmpty { "Screen par padhne layak kuch nahi mila." }
         else -> "Ye command nahi aati."
+    }
+
+    // Screen ka chhota JPEG (base64); sirf user ke "dekho" bolne par
+    fun look(ok: (String) -> Unit, fail: (String) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) return fail("Screenshot ke liye Android 11+ chahiye.")
+        if (nodes().any { it.isPassword }) return fail("Screen par password box hai, isliye screenshot nahi liya.")
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(shot: AccessibilityService.ScreenshotResult) {
+                val buffer = shot.hardwareBuffer
+                val full = Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                buffer.close()
+                if (full == null) return fail("Screenshot nahi ban paaya.")
+                val scale = minOf(1f, 1280f / maxOf(full.width, full.height))
+                val small = Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
+                val out = ByteArrayOutputStream()
+                small.compress(Bitmap.CompressFormat.JPEG, 70, out)
+                ok(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+            }
+            override fun onFailure(errorCode: Int) = fail("Screenshot nahi mila (error $errorCode).")
+        })
     }
 
     private fun done(ok: Boolean, text: String) = if (ok) text else "Nahi ho paaya."
