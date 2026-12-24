@@ -383,6 +383,8 @@
       return found;
     }
 
+    const apiHistory = [];
+
     async function sendMessage() {
       const value = input.value.trim();
       if (!value || busy) return;
@@ -448,6 +450,35 @@
         }
         typing.remove();
         await typeText(addAIMessage(), (searchLine ? searchLine + "\n\n" : "") + (text || "Ho gaya."));
+        busy = false;
+        send.disabled = false;
+        return;
+      }
+
+      if (/^api( settings)?$/i.test(value) && window.AiraApi) {
+        typing.remove();
+        window.AiraApi.open();
+        busy = false;
+        send.disabled = false;
+        return;
+      }
+
+      // API on ho to jawab cloud model se
+      if (window.AiraApi && await window.AiraApi.enabled()) {
+        apiHistory.push({ role: "user", content: value });
+        while (apiHistory.length > 8) apiHistory.shift();
+        let text;
+        try {
+          const result = await window.AiraApi.chat(
+            [{ role: "system", content: "Tum AIRA ho. User ki bhasha mein jawab do." }].concat(apiHistory));
+          text = result.text;
+          apiHistory.push({ role: "assistant", content: text });
+        } catch (error) {
+          apiHistory.pop();
+          text = "API se jawab nahi mila:\n" + String(error);
+        }
+        typing.remove();
+        await typeText(addAIMessage(), text);
         busy = false;
         send.disabled = false;
         return;

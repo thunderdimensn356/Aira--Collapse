@@ -27,6 +27,22 @@ class AiraShellPlugin : CordovaPlugin() {
             callbackContext.success()
             return true
         }
+        if (action.startsWith("api")) {
+            cordova.threadPool.execute {
+                try {
+                    val api = AiraApi(cordova.context)
+                    when (action) {
+                        "apiConfig" -> callbackContext.success(api.config())
+                        "apiSave" -> { api.save(args.getJSONObject(0)); callbackContext.success() }
+                        "apiModels" -> callbackContext.success(api.models(args.getString(0)))
+                        else -> callbackContext.success(api.chat(args.getJSONArray(0)))
+                    }
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "API error")
+                }
+            }
+            return true
+        }
         if (action == "ballListen") {
             BallService.onHeard = { said ->
                 val result = PluginResult(PluginResult.Status.OK, said)

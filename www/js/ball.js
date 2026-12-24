@@ -28,6 +28,13 @@ document.addEventListener("deviceready", function () {
       return;
     }
 
+    window.AiraApi.enabled().then(function (on) {
+      if (!on) return local();
+      window.AiraApi.chat([{ role: "user", content: "Chhota jawab do (2-3 line). " + said }])
+        .then(function (result) { show(result.text, true); }, fail);
+    });
+
+    function local() {
     window.AiraLiteRTLM.initialize(function () {
       window.AiraLiteRTLM.sendMessage("Chhota jawab do (2-3 line). " + said, function (chunk) {
         if (!chunk) return show(text.trim() || "Koi jawab nahi mila.", true);
@@ -40,5 +47,6 @@ document.addEventListener("deviceready", function () {
         }
       }, fail);
     }, fail);
+    }
   });
 }, false);
