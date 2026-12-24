@@ -16,11 +16,76 @@
     return command;
   }
 
+  // Screen ki taraf ishara karne wali baatein
+  const LOOK = new RegExp([
+    "\\bscreen\\b.*(kya|kaun|dekh|dikh|likh|batao|what)", "(what|dekh|batao).*\\bscreen\\b",
+    "what('?s| is) (on|this)", "^(dekho|dekh)( (ye|yeh|isme|ismein))?\\b",
+    "^(ye|yeh|isme|ismein|ismai|yahan|yaha)\\b.*(kya|kaun).*(hai|he|dikh|likha)",
+    "kya dikh (raha|rha)"
+  ].join("|"));
+  const GENERIC = /^(screen (par|pe) )?(kya (hai|he|dikh raha hai)|what('?s| is) on (the |my )?screen|screen dekho)$/i;
+
+  // "jab main bolu X to Y" se apne shabd sikhao
+  function aliases() {
+    try { return JSON.parse(localStorage.getItem("airaAlias")) || {}; } catch (e) { return {}; }
+  }
+  const clean = function (text) { return text.trim().toLowerCase().replace(/[.!?]+$/, ""); };
+
+  function teach(text) {
+    const m = clean(text).match(/^jab (?:main|mai) (?:bolu|bolun|kahu|kahun) (.+?) (?:to|toh) (.+)$/);
+    if (!m) return null;
+    const saved = aliases();
+    saved[m[1]] = m[2];
+    try { localStorage.setItem("airaAlias", JSON.stringify(saved)); } catch (e) {
+      return "Yaad nahi rakh paayi.";
+    }
+    return "Yaad rakh liya: '" + m[1] + "' matlab '" + m[2] + "'.";
+  }
+
+  function askGemma(prompt) {
+    return new Promise(function (resolve, reject) {
+      if (!window.AiraLiteRTLM) return reject("Gemma nahi mila");
+      let answer = "";
+      window.AiraLiteRTLM.initialize(function () {
+        window.AiraLiteRTLM.sendMessage(prompt, function (chunk) {
+          if (!chunk) return resolve(answer.trim());
+          answer += chunk;
+          if (answer.length > 500) window.AiraLiteRTLM.cancelGeneration();
+        }, function (error) { return answer ? resolve(answer) : reject(error); });
+      }, reject);
+    });
+  }
+
+  // API na ho to screen ka likha hua text padho; photo Gemma nahi dekh sakta
+  async function readScreen(question) {
+    const words = await run(["screen", ""], false);
+    if (/^(Accessibility|Screen par padhne)/.test(words)) return words;
+    const plain = "Screen par ye likha hai:\n" + words;
+    if (GENERIC.test(clean(question))) return plain;
+    try {
+      return await askGemma("Sirf neeche likhe screen text se chhota jawab do.\n" +
+        words.slice(0, 1200) + "\nSawal: " + question) || plain;
+    } catch (e) {
+      return plain;
+    }
+  }
+
+  async function look(question) {
+    const api = window.AiraApi && await window.AiraApi.enabled();
+    if (!api) return readScreen(question);
+    return new Promise(function (resolve) {
+      cordova.exec(resolve, function (error) {
+        readScreen(question).then(function (text) {
+          resolve("Screenshot nahi dekh paayi (" + error + ").\n" + text);
+        });
+      }, "AiraShell", "look", [question]);
+    });
+  }
+
   function parseOne(text) {
     const t = text.trim().replace(/[.!?]+$/, "");
     const low = t.toLowerCase();
     let m;
-    if (/^(screen )?(dekho|dekh)( |$)|screen (par|pe) kya (dikh|dikhta)|^ye kya (dikh|hai screen)/.test(low)) return ["look", t];
     if (/^phone (on|control)$/.test(low)) return ["setup", ""];
     if (/^(go )?back( jao| karo)?$/.test(low)) return ["back", ""];
     if (/^(go )?home( jao| par jao| screen)?$/.test(low)) return ["home", ""];
@@ -28,19 +93,19 @@
     if (/^notifications?( kholo| dikhao)?$/.test(low)) return ["notifications", ""];
     if (/^(neeche|niche|down)( ki taraf)? scroll( karo)?$|^scroll down$/.test(low)) return ["down", ""];
     if (/^(upar|uper|up)( ki taraf)? scroll( karo)?$|^scroll up$/.test(low)) return ["up", ""];
-    if (/^screen (par|pe) kya (hai|he)$|^screen padho$/.test(low)) return ["screen", ""];
+    if (/^screen padho$/.test(low)) return ["screen", ""];
     if ((m = t.match(/^(?:open|kholo)\s+(.+)$/i) || t.match(/^(.+?)\s+(?:kholo|khol do|open karo)$/i))) return ["open", m[1]];
     if ((m = t.match(/^(?:tap|click)(?: on)?\s+(.+)$/i) || t.match(/^(.+?)\s+(?:par|pe)\s+(?:click|tap)(?: karo)?$/i) ||
       t.match(/^(.+?)\s+(?:dabao|daba do)$/i))) return ["tap", m[1]];
     if ((m = t.match(/^type\s+(.+)$/i) || t.match(/^(.+?)\s+(?:likho|type karo)$/i))) return ["type", m[1]];
+    if (LOOK.test(low)) return ["look", t];
     return null;
   }
 
   function run(command, confirmed) {
     return new Promise(function (resolve) {
       cordova.exec(resolve, function (error) { resolve(String(error)); },
-        "AiraShell", command[0] === "look" ? "look" : "phone",
-        command[0] === "look" ? [command[1]] : [command[0], command[1], confirmed]);
+        "AiraShell", "phone", [command[0], command[1], confirmed]);
     });
   }
 
@@ -62,6 +127,9 @@
   // Command na ho to null, warna jawab ka promise
   function handle(text) {
     if (!window.cordova || !window.AiraShell) return null;
+    const learned = teach(text);
+    if (learned) return Promise.resolve(learned);
+    text = aliases()[clean(text)] || text;
     let command = parse(text);
     let confirmed = false;
     if (pending && /^(haan|han|yes|ha)( karo)?[.!]?$/i.test(text.trim())) {
@@ -69,6 +137,7 @@
       confirmed = true;
     }
     pending = null;
+    if (command && command[0] === "look") return look(command[1]);
     if (command) return repeat(command, confirmed);
     // Phone wali baat ho par samajh na aaye, to model ko jhooth bolne mat do
     if (/\b(scro+l+|swipe|click|tap)\b/i.test(text) && /\b(karo|kar do|down|up)\b/i.test(text)) {
