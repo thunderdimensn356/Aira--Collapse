@@ -32,9 +32,21 @@
   const clean = function (text) { return text.trim().toLowerCase().replace(/[.!?]+$/, ""); };
 
   function teach(text) {
-    const m = clean(text).match(/^jab (?:main|mai) (?:bolu|bolun|kahu|kahun) (.+?) (?:to|toh) (.+)$/);
-    if (!m) return null;
+    const said = clean(text);
     const saved = aliases();
+    if (/^(meri|mere) commands?( dikhao| batao)?$/.test(said)) {
+      const list = Object.keys(saved).map(function (k) { return "'" + k + "' → " + saved[k]; });
+      return list.length ? list.join("\n") : "Abhi koi apna command nahi hai.";
+    }
+    const forget = said.match(/^(?:bhool jao|bhul jao|command hatao) (.+)$/);
+    if (forget) {
+      if (!saved[forget[1]]) return "Aisa koi command yaad nahi.";
+      delete saved[forget[1]];
+      try { localStorage.setItem("airaAlias", JSON.stringify(saved)); } catch (e) { return "Hata nahi paayi."; }
+      return "Bhool gayi: '" + forget[1] + "'.";
+    }
+    const m = said.match(/^jab (?:main|mai|me) (?:bolu|bolun|boloon|bolo|kahu|kahun) (.+?) (?:to|toh) (.+)$/);
+    if (!m) return null;
     saved[m[1]] = m[2];
     try { localStorage.setItem("airaAlias", JSON.stringify(saved)); } catch (e) {
       return "Yaad nahi rakh paayi.";
@@ -87,6 +99,7 @@
     const low = t.toLowerCase();
     let m;
     if (/^phone (on|control)$/.test(low)) return ["setup", ""];
+    if (/\b(mera|meri|my)\b.*\b(reaction|expression|mood|chehra|face)\b/.test(low)) return ["camera", true, t];
     if (/\b(camera|selfie)\b.*\b(dekh|dekho|batao|kya|see|look)\b|\b(dekh|dekho|see|look)\b.*\b(camera|selfie)\b|^mujhe dekho/.test(low)) {
       return ["camera", /front|selfie|mujhe/.test(low), t];
     }

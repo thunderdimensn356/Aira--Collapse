@@ -7,7 +7,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -41,6 +43,15 @@ class BallService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var card: TextView? = null
     private var thinking = false
+    private var photo: Bitmap? = null
+
+    // Camera wali photo card par dikhane ke liye
+    fun showPhoto(full: Bitmap) {
+        val max = dp(200).toFloat()
+        val scale = minOf(max / full.width, max / full.height)
+        val small = Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
+        handler.post { photo = small }
+    }
 
     private lateinit var windows: WindowManager
     private var ball: View? = null
@@ -179,6 +190,7 @@ class BallService : Service() {
             return
         }
         stopListening()
+        photo = null
         show("Yes sir, boliye…")
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
@@ -255,6 +267,7 @@ class BallService : Service() {
         }
         if (panel == null) addPanel()
         card?.text = text
+        card?.setCompoundDrawablesWithIntrinsicBounds(null, photo?.let { BitmapDrawable(resources, it) }, null, null)
         if (hideAfter > 0) handler.postDelayed(hide, hideAfter)
     }
 

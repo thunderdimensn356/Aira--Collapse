@@ -97,6 +97,9 @@ class AiraShellPlugin : CordovaPlugin() {
             cordova.threadPool.execute {
                 try {
                     Eyes.capture(cordova.context, front, { image ->
+                        val bytes = android.util.Base64.decode(image, android.util.Base64.NO_WRAP)
+                        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                            ?.let { BallService.instance?.showPhoto(it) }
                         askVision(image, "Ye phone ke camera ki photo hai. User ki bhasha mein chhota jawab do. " +
                             "Sawal: $question", callbackContext)
                     }, { callbackContext.error(it) })
