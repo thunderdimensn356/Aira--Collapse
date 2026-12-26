@@ -61,6 +61,25 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "tab") {
+            val url = args.getString(0)
+            if (!url.startsWith("https://")) {
+                callbackContext.error("Sirf https link khulta hai.")
+                return true
+            }
+            // Custom Tab: app ke andar jaisa, par Chrome chalata hai (Google login chalta hai)
+            val extras = android.os.Bundle().apply {
+                putBinder("android.support.customtabs.extra.SESSION", null)
+                putInt("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.parseColor("#14161A"))
+            }
+            try {
+                cordova.activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).putExtras(extras))
+                callbackContext.success()
+            } catch (e: Exception) {
+                callbackContext.error("Koi browser nahi mila.")
+            }
+            return true
+        }
         if (action == "area") {
             val service = ControlService.instance
             if (service == null) {

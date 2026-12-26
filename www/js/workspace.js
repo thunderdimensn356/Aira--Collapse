@@ -17,7 +17,7 @@
     ["area", "Area samjho", "Screen ka hissa chuno"],
     ["api", "API settings", "Models aur keys"],
     ["terminal", "Terminal", "Code likho aur chalao"],
-    [null, "Image banao", "Jaldi aayega"],
+    ["image", "Image creator", "Google Colab"],
     [null, "Voice studio", "Jaldi aayega"]
   ];
 
@@ -61,8 +61,32 @@
     document.body.appendChild(back);
   }
 
+  const openTab = function (url) {
+    cordova.exec(function () {}, function (error) { alert(String(error)); }, "AiraShell", "tab", [url]);
+  };
+  const HOME = "https://colab.research.google.com/";
+
+  function imageCreator() {
+    let link = "";
+    try { link = localStorage.getItem("airaColab") || ""; } catch (e) { /* link na ho to home */ }
+    sheet("Image creator", function (body, back) {
+      const input = el("input", "ws-search");
+      input.placeholder = "Apni Colab notebook ka link";
+      input.value = link;
+      const open = card("Colab kholo", "AIRA ke andar", function () {
+        const url = input.value.trim() || HOME;
+        if (!/^https:\/\/colab\.(research\.)?google\.com\//.test(url)) return alert("Sirf Colab ka link daalo.");
+        try { localStorage.setItem("airaColab", input.value.trim()); } catch (e) { /* agli baar dobara daalna */ }
+        back.remove();
+        openTab(url);
+      });
+      body.append(input, open);
+    });
+  }
+
   function ownerAction(id) {
     used(id);
+    if (id === "image") imageCreator();
     if (id === "api") window.AiraApi.open();
     if (id === "terminal") document.querySelector("[data-view='Terminal']").click();
     if (id === "area") {
