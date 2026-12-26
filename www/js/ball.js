@@ -34,8 +34,11 @@ document.addEventListener("deviceready", function () {
 
     window.AiraApi.enabled().then(function (on) {
       if (!on) return local();
-      window.AiraApi.chat([{ role: "user", content: "Chhota jawab do (2-3 line). " + said }])
-        .then(function (result) { show(result.text, true); }, fail);
+      window.AiraApi.chat([{ role: "user", content: "Chhota jawab do (2-3 line). Agar ye phone par kaam karne ko kehta hai to sirf [[KAAM]] likho. " + said }])
+        .then(function (result) {
+          if (result.text.indexOf("[[KAAM]]") === -1) return show(result.text, true);
+          window.AiraAgent.run(said).then(function (reply) { show(reply, true); }, fail);
+        }, fail);
     });
 
     function local() {

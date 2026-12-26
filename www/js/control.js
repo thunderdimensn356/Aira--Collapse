@@ -150,6 +150,10 @@
       window.AiraAgent.stop();
       return Promise.resolve("Rok rahi hoon.");
     }
+    if (window.AiraAgent && window.AiraAgent.waiting()) {
+      if (/^(haan|han|ha|yes|bhej do|haan bhej do|send karo)$/.test(clean(text))) return window.AiraAgent.confirm(true);
+      if (/^(nahi|nahin|no|mat bhejo|cancel)$/.test(clean(text))) return window.AiraAgent.confirm(false);
+    }
     if (window.AiraAgent && window.AiraAgent.wants(text)) {
       pending = null;
       return window.AiraAgent.run(text);

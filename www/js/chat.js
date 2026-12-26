@@ -480,8 +480,9 @@
         let text;
         try {
           const result = await window.AiraApi.chat(
-            [{ role: "system", content: "Tum AIRA ho. User ki bhasha mein jawab do." }].concat(apiHistory));
+            [{ role: "system", content: "Tum AIRA ho. User ki bhasha mein jawab do. Tum is phone par apps chala sakti ho. Agar user phone par koi kaam karne ko kahe to sirf [[KAAM]] likho, aur kuch nahi." }].concat(apiHistory));
           text = result.text;
+          if (text.indexOf("[[KAAM]]") !== -1) text = await window.AiraAgent.run(value);
           apiHistory.push({ role: "assistant", content: text });
         } catch (error) {
           apiHistory.pop();
