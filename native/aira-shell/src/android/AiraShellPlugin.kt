@@ -187,8 +187,14 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "ballStyle") {
+            val prefs = cordova.context.getSharedPreferences("aira_ball", android.content.Context.MODE_PRIVATE)
+            if (args.length() > 0) prefs.edit().putBoolean("sheet", args.getString(0) == "sheet").apply()
+            callbackContext.success(if (prefs.getBoolean("sheet", false)) "sheet" else "card")
+            return true
+        }
         if (action == "ballAnswer") {
-            BallService.instance?.answer(args.getString(0), args.getBoolean(1))
+            BallService.instance?.answer(args.getString(0), args.getBoolean(1), args.optBoolean(2))
             callbackContext.success()
             return true
         }

@@ -54,16 +54,19 @@
     const prompt = "Android phone par kaam: " + goal + "\n" +
       (memo ? "User ki yaad rakhi baatein:\n" + memo + "\n" : "") +
       (feedback ? "Pichla plan:\n" + proposal.steps.join("\n") + "\nUser ka sudhaar: " + feedback + "\n" : "") +
-      'Sirf JSON do: {"steps":["chhota Hinglish step", ...]}. Zyada se zyada 6 step, sirf utna jitna user ne kaha. ' +
+      'Sirf JSON do: {"say":"...","steps":["chhota Hinglish step", ...]}. "say" mein apne natural, dostana andaaz aur ' +
+      "user ki bhasha (roman Hinglish) mein plan batate hue poochho ki ye theek hai ya nahi; har baar naye shabdon mein. " +
+      "Zyada se zyada 6 step, sirf utna jitna user ne kaha. " +
       "'gaana/gaane/song sunna' ka matlab koi gaana chalana hai, ye shabd search mein MAT likhna; " +
       "gaane ka naam na ho to app khol kar Play dabao.";
     const result = await window.AiraApi.chat([{ role: "user", content: prompt }]);
     const json = result.text.match(/\{[\s\S]*\}/);
     if (!json) throw "Plan nahi ban paaya.";
-    const steps = JSON.parse(json[0]).steps.map(String);
+    const plan = JSON.parse(json[0]);
+    const steps = plan.steps.map(String);
     proposal = { goal: goal, steps: steps, at: Date.now() };
-    return "Mera plan:\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n") +
-      "\n\n'haan' bolo, ya batao kya badalna hai. 'nahi' se radd.";
+    const list = steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n");
+    return (plan.say ? plan.say + "\n\n" : "") + list;
   }
 
   async function run(goal) {
@@ -82,11 +85,11 @@
   async function answer(text) {
     const said = text.toLowerCase().replace(/[.!?]+$/, "").trim();
     const current = proposal;
-    if (/^(nahi|nahin|no|cancel|rehne do|ruko|stop)$/.test(said)) {
+    if (/^(na|naa|nahi|nahin|no|cancel|rehne do|ruko|stop)$/.test(said)) {
       proposal = null;
       return "Theek hai, kuch nahi kiya.";
     }
-    if (/^(haan|han|ha|yes|sahi hai|ok|karo|haan karo|sab sahi( hai)?)$/.test(said)) {
+    if (/^(haan|haa|han|ha|haan ji|ha ji|yes|yes please|sahi hai|ok|okay|karo|kar do|haan karo|haan kar do|sab sahi( hai)?)$/.test(said)) {
       proposal = null;
       return execute(current.goal, current.steps);
     }

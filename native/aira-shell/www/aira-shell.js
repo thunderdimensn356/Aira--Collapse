@@ -11,8 +11,8 @@ module.exports = {
     ballListen: function (heard) {
         cordova.exec(heard, null, "AiraShell", "ballListen", []);
     },
-    ballAnswer: function (text, done) {
-        cordova.exec(null, null, "AiraShell", "ballAnswer", [text, done]);
+    ballAnswer: function (text, done, ask) {
+        cordova.exec(null, null, "AiraShell", "ballAnswer", [text, done, !!ask]);
     },
     stop: function () {
         cordova.exec(null, null, "AiraShell", "stop", []);

@@ -41,6 +41,10 @@
     var chatPanel = document.querySelector(".chat-panel");
     var terminalScreen = document.getElementById("airaTerminalScreen");
 
+    if (view === "Settings" && window.AiraSettings) {
+      window.AiraSettings.open();
+      return;
+    }
     if (window.AiraWorkspace) window.AiraWorkspace.toggle(view === "Workspace");
     if (view === "Workspace") {
       chatPanel.style.display = "none";

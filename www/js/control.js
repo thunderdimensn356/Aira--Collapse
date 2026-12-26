@@ -174,7 +174,7 @@
     }
     if (window.AiraAgent && window.AiraAgent.waiting()) {
       if (/^(haan|han|ha|yes|bhej do|haan bhej do|send karo)$/.test(clean(text))) return window.AiraAgent.confirm(true);
-      if (/^(nahi|nahin|no|mat bhejo|cancel)$/.test(clean(text))) return window.AiraAgent.confirm(false);
+      if (/^(na|naa|nahi|nahin|no|mat bhejo|cancel)$/.test(clean(text))) return window.AiraAgent.confirm(false);
     }
     // Akela "play" screen ka button hai, lamba kaam nahi
     const lone = text.toLowerCase().replace(/[.!?]+$/, "").replace(/ (karo|kar do|dabao)$/, "").trim();

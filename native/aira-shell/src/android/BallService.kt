@@ -20,6 +20,9 @@ import android.speech.SpeechRecognizer
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import java.util.Locale
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
@@ -45,8 +48,42 @@ class BallService : Service() {
     private var card: TextView? = null
     private var thinking = false
     private var single: Runnable? = null
+    private var voice: TextToSpeech? = null
+    private var voiceReady = false
+    private var askAfterSpeech = false
+
+    private fun sheetStyle() = getSharedPreferences("aira_ball", Context.MODE_PRIVATE).getBoolean("sheet", false)
+
+    private fun setUpVoice() {
+        voice = TextToSpeech(this) { status ->
+            if (status != TextToSpeech.SUCCESS) return@TextToSpeech
+            voice?.language = Locale("en", "IN")
+            voice?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {}
+                override fun onDone(id: String?) { handler.post { listenForReply() } }
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) { handler.post { listenForReply() } }
+            })
+            voiceReady = true
+        }
+    }
+
+    // Jawab bolo; agar haan/na chahiye to bolne ke BAAD sunna shuru karo
+    private fun speak(text: String, ask: Boolean) {
+        askAfterSpeech = ask
+        val clean = text.replace(Regex("[*#`_]"), "").take(500)
+        if (voiceReady) voice?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "aira")
+        else listenForReply()
+    }
+
+    private fun listenForReply() {
+        if (!askAfterSpeech || panel == null) return
+        askAfterSpeech = false
+        listen(keep = card?.text?.toString()?.removePrefix("●  "))
+    }
 
     private fun singleTap() {
+        voice?.stop()
         if (thinking) {
             // Chalte kaam ko rokne ke liye
             thinking = false
@@ -141,10 +178,12 @@ class BallService : Service() {
         windows = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         showBall()
         instance = this
+        setUpVoice()
     }
 
     override fun onDestroy() {
         instance = null
+        voice?.shutdown()
         stopListening()
         hidePanel()
         ball?.let { windows.removeView(it) }
@@ -257,7 +296,9 @@ class BallService : Service() {
     private var lastX = 0
     private var lastY = 0
 
-    private fun listen(retry: Boolean = true) {
+    private fun listen(retry: Boolean = true, keep: String? = null) {
+        voice?.stop()
+        val above = if (keep == null) "" else "$keep\n\n"
         if (thinking) {
             show("Soch rahi hoon…")
             return
@@ -267,27 +308,31 @@ class BallService : Service() {
             return
         }
         stopListening()
-        photo = null
-        show("Yes sir, boliye…")
+        if (keep == null) photo = null
+        show("$above🎙 …")
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle) {
                     val said = first(results)
                     stopListening()
-                    if (said.isEmpty()) show("Kuch sunai nahi diya.", 3000) else heard(said)
+                    if (said.isNotEmpty()) heard(said)
+                    else if (keep != null) show(keep)
+                    else show("Kuch sunai nahi diya.", 3000)
                 }
                 override fun onPartialResults(partial: Bundle) {
                     val said = first(partial)
-                    if (said.isNotEmpty()) show(said)
+                    if (said.isNotEmpty()) show("$above🎙 $said")
                 }
                 override fun onError(error: Int) {
                     stopListening()
                     // 5 = client error, 8 = busy: ek baar khud dobara koshish
                     if (retry && (error == 5 || error == 8)) {
-                        handler.postDelayed({ if (panel != null && recognizer == null) listen(false) }, 500)
+                        handler.postDelayed({ if (panel != null && recognizer == null) listen(false, keep) }, 500)
                         return
                     }
-                    show("Sun nahi paayi (error $error). Ball dobara dabao.", 4000)
+                    // Plan dikh raha ho to use hatao mat; ball dabakar dobara bol sakte hain
+                    if (keep != null) show(keep)
+                    else show("Sun nahi paayi (error $error). Ball dobara dabao.", 4000)
                 }
                 override fun onReadyForSpeech(params: Bundle?) {}
                 override fun onBeginningOfSpeech() {}
@@ -313,7 +358,7 @@ class BallService : Service() {
             return
         }
         thinking = true
-        show("Tum: $said\n\nSoch rahi hoon…")
+        show("$said\n\n…")
         send(said)
     }
 
@@ -323,15 +368,16 @@ class BallService : Service() {
     }
 
     // App se jawab (tukdon mein badhta hua poora text)
-    fun answer(text: String, done: Boolean) {
+    fun answer(text: String, done: Boolean, ask: Boolean = false) {
         handler.post {
             if (done) thinking = false
-            if (panel != null) show(text)
-            else if (done) show(text)
+            if (panel != null || done) show(text)
+            if (done) speak(text, ask)
         }
     }
 
     private fun stopListening() {
+        askAfterSpeech = false
         recognizer?.destroy()
         recognizer = null
     }
@@ -349,19 +395,23 @@ class BallService : Service() {
     }
 
     private fun addPanel() {
-        val width = dp(230)
+        val sheet = sheetStyle()
+        val width = if (sheet) resources.displayMetrics.widthPixels else dp(230)
         val onLeft = lastX < resources.displayMetrics.widthPixels / 2
         val view = TextView(this).apply {
-            textSize = 14f
-            maxLines = 12
+            textSize = if (sheet) 17f else 14f
+            maxLines = 14
             setTextColor(Color.parseColor("#14161A"))
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            val pad = if (sheet) dp(22) else dp(14)
+            setPadding(pad, if (sheet) dp(20) else dp(10), pad, if (sheet) dp(34) else dp(10))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
+                val r = dp(if (sheet) 26 else 18).toFloat()
+                if (sheet) cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) else cornerRadius = r
                 setColor(Color.WHITE)
                 setStroke(dp(1), Color.parseColor("#E2E4EA"))
             }
             setOnClickListener {
+                voice?.stop()
                 stopListening()
                 hidePanel()
             }
@@ -370,12 +420,17 @@ class BallService : Service() {
             addView(view, FrameLayout.LayoutParams(width, FrameLayout.LayoutParams.WRAP_CONTENT))
         }
         val place = params(width, WindowManager.LayoutParams.WRAP_CONTENT).apply {
-            x = if (onLeft) lastX + dp(50) else lastX - width - dp(6)
-            y = lastY
+            x = if (sheet) 0 else if (onLeft) lastX + dp(50) else lastX - width - dp(6)
+            y = if (sheet) 0 else lastY
         }
-        view.translationX = (if (onLeft) -width else width).toFloat()
+        if (sheet) {
+            place.gravity = Gravity.BOTTOM or Gravity.START
+            view.translationY = dp(300).toFloat()
+        } else {
+            view.translationX = (if (onLeft) -width else width).toFloat()
+        }
         windows.addView(holder, place)
-        view.animate().translationX(0f).setDuration(220).start()
+        view.animate().translationX(0f).translationY(0f).setDuration(260).start()
         card = view
         panel = holder
     }
