@@ -156,6 +156,22 @@
       window.AiraAgent.stop();
       return Promise.resolve("Rok rahi hoon.");
     }
+    if (window.AiraAgent && window.AiraAgent.planning()) return window.AiraAgent.answer(text);
+    const memory = function (op, value) {
+      return new Promise(function (resolve) {
+        cordova.exec(resolve, function (error) { resolve(String(error)); }, "AiraShell", "memory", [op, value]);
+      });
+    };
+    const drop = clean(text).match(/^yaad (\d+) (?:hatao|bhool jao|delete karo)$/);
+    if (drop) return memory("remove", drop[1]);
+    if (/^(meri yaadein|yaad kya hai|kya yaad hai)( dikhao| batao)?$/.test(clean(text))) {
+      return memory("read", "").then(function (list) {
+        return list ? list.split("\n").map(function (l, i) { return (i + 1) + ". " + l; }).join("\n") : "Abhi kuch yaad nahi.";
+      });
+    }
+    if (/\byaad (rakh(na|o|ana|lo|na ki)?|rakho)\b/i.test(text)) {
+      return memory("add", text).then(function () { return "Yaad rakh liya: " + text; });
+    }
     if (window.AiraAgent && window.AiraAgent.waiting()) {
       if (/^(haan|han|ha|yes|bhej do|haan bhej do|send karo)$/.test(clean(text))) return window.AiraAgent.confirm(true);
       if (/^(nahi|nahin|no|mat bhejo|cancel)$/.test(clean(text))) return window.AiraAgent.confirm(false);

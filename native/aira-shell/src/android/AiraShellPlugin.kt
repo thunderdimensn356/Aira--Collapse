@@ -43,6 +43,30 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "memory") {
+            // Yaad wali file: ek line = ek baat
+            val file = java.io.File(cordova.context.filesDir, "aira-memory.txt")
+            val lines = if (file.exists()) file.readLines().toMutableList() else mutableListOf()
+            val value = args.getString(1).replace("\n", " ").trim()
+            when (args.getString(0)) {
+                "add" -> {
+                    if (value.isNotEmpty() && value !in lines) lines.add(value)
+                    file.writeText(lines.takeLast(40).joinToString("\n"))
+                    callbackContext.success("ok")
+                }
+                "remove" -> {
+                    val index = (value.toIntOrNull() ?: 0) - 1
+                    if (index !in lines.indices) callbackContext.success("Ye number nahi hai.")
+                    else {
+                        lines.removeAt(index)
+                        file.writeText(lines.joinToString("\n"))
+                        callbackContext.success("Hata diya.")
+                    }
+                }
+                else -> callbackContext.success(lines.joinToString("\n"))
+            }
+            return true
+        }
         if (action == "phone") {
             val name = args.getString(0)
             // Ball ka card button ko dhak na de
