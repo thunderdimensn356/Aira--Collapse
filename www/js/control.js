@@ -94,7 +94,13 @@
     });
   }
 
+  // Akela button wala shabd (galat suna ho to bhi)
+  const BUTTONS = { play: "Play", plat: "Play", pley: "Play", pause: "Pause", paus: "Pause", next: "Next",
+    skip: "Skip", search: "Search", serch: "Search", like: "Like", share: "Share", ok: "OK", cancel: "Cancel" };
+
   function parseOne(text) {
+    const word = text.toLowerCase().replace(/[.!?]+$/, "").replace(/ (karo|kar do|dabao)$/, "").trim();
+    if (BUTTONS.hasOwnProperty(word)) return ["tap", BUTTONS[word]];
     const t = text.trim().replace(/[.!?]+$/, "");
     const low = t.toLowerCase();
     let m;
@@ -154,7 +160,9 @@
       if (/^(haan|han|ha|yes|bhej do|haan bhej do|send karo)$/.test(clean(text))) return window.AiraAgent.confirm(true);
       if (/^(nahi|nahin|no|mat bhejo|cancel)$/.test(clean(text))) return window.AiraAgent.confirm(false);
     }
-    if (window.AiraAgent && window.AiraAgent.wants(text)) {
+    // Akela "play" screen ka button hai, lamba kaam nahi
+    const lone = text.toLowerCase().replace(/[.!?]+$/, "").replace(/ (karo|kar do|dabao)$/, "").trim();
+    if (window.AiraAgent && !BUTTONS.hasOwnProperty(lone) && window.AiraAgent.wants(text)) {
       pending = null;
       return window.AiraAgent.run(text);
     }

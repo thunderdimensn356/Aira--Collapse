@@ -142,19 +142,46 @@ class ControlService : AccessibilityService() {
         val all = nodes()
         val node = all.firstOrNull { label(it).equals(name, true) }
             ?: all.firstOrNull { label(it).contains(name, true) }
+            ?: closest(all, name)
             ?: return "Screen par '$name' nahi mila."
         if (!confirmed && RISKY.containsMatchIn("$name ${label(node)}")) return "CONFIRM"
         return click(node, name)
     }
 
+    // Typo wala naam (plat -> Play): sabse milta-julta label
+    private fun closest(all: List<AccessibilityNodeInfo>, name: String): AccessibilityNodeInfo? {
+        val wanted = name.lowercase()
+        val allowed = if (wanted.length < 4) 0 else if (wanted.length < 8) 1 else 2
+        return all.filter { label(it).length in 1..40 }
+            .map { it to distance(label(it).lowercase(), wanted) }
+            .filter { it.second <= allowed }
+            .minByOrNull { it.second }?.first
+    }
+
+    private fun distance(a: String, b: String): Int {
+        var row = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val next = IntArray(b.length + 1)
+            next[0] = i
+            for (j in 1..b.length) {
+                next[j] = minOf(next[j - 1] + 1, row[j] + 1, row[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1)
+            }
+            row = next
+        }
+        return row[b.length]
+    }
+
+    // Pehle theek button ke beech mein tap; na ho to click action
     private fun click(node: AccessibilityNodeInfo, name: String): String {
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "'$name' daba diya."
         val box = Rect()
         node.getBoundsInScreen(box)
-        val path = Path().apply { moveTo(box.exactCenterX(), box.exactCenterY()) }
-        return done(gesture(path, 60), "'$name' par tap kiya.")
+        if (!box.isEmpty) {
+            val path = Path().apply { moveTo(box.exactCenterX(), box.exactCenterY()) }
+            if (gesture(path, 60)) return "'$name' par tap kiya."
+        }
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        return done(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true, "'$name' daba diya.")
     }
 
     private fun type(text: String): String {

@@ -88,6 +88,12 @@
         if (next.action === "fail") return next.say || "Ye kaam nahi ho paaya.";
         const names = { open: "open", tap: "tapn", type: "type", enter: "enter", scroll_down: "down", scroll_up: "up", back: "back" };
         let result = "wait";
+        // Call lagne se pehle bhi poochho
+        const label = next.action === "tap" ? (lastElements.split("\n")[Number(arg)] || "").replace(/^\d+\. /, "").trim() : "";
+        if (/call/i.test(goal) && /^(voice call|video call|call|dial)\b/i.test(label)) {
+          waiting = { app: app, label: label };
+          return "Call lagaun?\n" + (next.say || goal) + "\n'haan' ya 'nahi' bolo.";
+        }
         if (names[next.action]) result = await phone(names[next.action], arg);
         if (result === "CONFIRM") {
           const line = (lastElements.split("\n")[Number(arg)] || "").replace(/^\d+\. /, "").trim();

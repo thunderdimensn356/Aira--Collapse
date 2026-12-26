@@ -29,6 +29,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -43,6 +44,73 @@ class BallService : Service() {
     private var recognizer: SpeechRecognizer? = null
     private var card: TextView? = null
     private var thinking = false
+    private var single: Runnable? = null
+
+    private fun singleTap() {
+        if (thinking) {
+            // Chalte kaam ko rokne ke liye
+            thinking = false
+            onHeard?.invoke("__stop__")
+            show("Rok rahi hoon…", 2000)
+        } else if (panel == null) {
+            listen()
+        } else {
+            stopListening()
+            hidePanel()
+        }
+    }
+
+    private fun switchMenu() {
+        val api = AiraApi(this)
+        val now = api.active()
+        menu(listOf(
+            (if (now == "gemma") "✓ " else "") + "Gemma (phone)" to {
+                api.use("gemma")
+                show("Ab Gemma jawab degi.", 2000)
+            },
+            (if (now != "gemma") "✓ " else "") + "API" to {
+                val saved = api.saved()
+                if (saved.isEmpty()) show("Koi API key aur model save nahi. Chat mein 'api' likho.", 4000)
+                else menu(saved.map { name ->
+                    (if (now == name) "✓ " else "") + name to {
+                        api.use(name)
+                        show("Ab sirf $name jawab dega.", 2000)
+                    }
+                })
+            }
+        ))
+    }
+
+    private fun menu(items: List<Pair<String, () -> Unit>>) {
+        hidePanel()
+        val width = dp(180)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for ((title, action) in items) {
+            list.addView(TextView(this).apply {
+                text = title
+                textSize = 14f
+                setTextColor(Color.parseColor("#14161A"))
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(Color.WHITE)
+                    setStroke(dp(1), Color.parseColor("#E2E4EA"))
+                }
+                setOnClickListener {
+                    hidePanel()
+                    action()
+                }
+            }, LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
+        }
+        val onLeft = lastX < resources.displayMetrics.widthPixels / 2
+        val place = params(width, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+            x = if (onLeft) lastX + dp(50) else lastX - width - dp(6)
+            y = lastY
+        }
+        windows.addView(list, place)
+        panel = list
+        handler.postDelayed(hide, 6000)
+    }
     private var photo: Bitmap? = null
 
     // Camera wali photo card par dikhane ke liye
@@ -161,18 +229,22 @@ class BallService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
-                    if (thinking) {
-                        // Chalte kaam ko rokne ke liye
-                        thinking = false
-                        onHeard?.invoke("__stop__")
-                        show("Rok rahi hoon…", 2000)
-                    } else if (panel == null) {
-                        lastX = place.x
-                        lastY = place.y
-                        listen()
-                    } else {
+                    lastX = place.x
+                    lastY = place.y
+                    val waiting = single
+                    if (waiting != null) {
+                        // Double tap: model switch menu
+                        handler.removeCallbacks(waiting)
+                        single = null
                         stopListening()
-                        hidePanel()
+                        switchMenu()
+                    } else {
+                        val run = Runnable {
+                            single = null
+                            singleTap()
+                        }
+                        single = run
+                        handler.postDelayed(run, 300)
                     }
                 }
             }

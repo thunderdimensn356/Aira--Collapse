@@ -58,6 +58,19 @@ class AiraApi(context: Context) {
     }
 
     // Key kabhi wapas JavaScript ko nahi bheji jati
+    // Ball switch: "gemma" ya chuna hua provider
+    fun active(): String = if (!prefs.getBoolean("enabled", false)) "gemma" else prefs.getString("only", "") ?: ""
+
+    fun saved(): List<String> = urls.keys.filter {
+        key(it).isNotEmpty() && !prefs.getString("$it.models", "").isNullOrBlank()
+    }
+
+    fun use(choice: String) {
+        val editor = prefs.edit().putBoolean("enabled", choice != "gemma")
+        if (choice != "gemma") editor.putString("only", choice)
+        editor.apply()
+    }
+
     fun config(): JSONObject {
         val providers = JSONObject()
         for (name in urls.keys) {
@@ -82,6 +95,7 @@ class AiraApi(context: Context) {
             if (item.optBoolean("remove")) editor.remove("$name.key")
             else if (newKey.isNotEmpty()) editor.putString("$name.key", encrypt(newKey))
         }
+        editor.remove("only") // settings se save kiya to sab providers wapas
         editor.apply()
         cooling.clear()
     }
@@ -117,7 +131,9 @@ class AiraApi(context: Context) {
 
     fun chat(messages: JSONArray): JSONObject {
         val first = prefs.getString("first", "gemini") ?: "gemini"
-        val order = listOf(first) + urls.keys.filter { it != first }
+        // Ball se ek API chuni ho to sirf wahi chalegi
+        val only = prefs.getString("only", "") ?: ""
+        val order = if (only.isNotEmpty()) listOf(only) else listOf(first) + urls.keys.filter { it != first }
         val failures = mutableListOf<String>()
         for (provider in order) {
             val key = key(provider)

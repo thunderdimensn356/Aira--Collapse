@@ -45,6 +45,8 @@ class AiraShellPlugin : CordovaPlugin() {
         }
         if (action == "phone") {
             val name = args.getString(0)
+            // Ball ka card button ko dhak na de
+            if (name == "tap" || name == "tapn") BallService.instance?.clearPanel()
             val service = ControlService.instance
             if (name == "setup" || service == null) {
                 cordova.context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
