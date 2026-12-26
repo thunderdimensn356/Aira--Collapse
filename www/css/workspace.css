@@ -1,0 +1,19 @@
+.ws { flex: 1; width: 100%; height: 100%; overflow-y: auto; padding: 16px; box-sizing: border-box; background: #f7f8fa; color: #14161a; }
+.ws[hidden], .ws-actions[hidden] { display: none; }
+.ws h2 { margin: 4px 0; font-size: 20px; }
+.ws-hint { margin: 4px 0 12px; color: #727784; font-size: 13px; }
+.ws-actions { display: flex; gap: 4px; margin-left: auto; }
+.ws-actions button { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid #e2e4ea; border-radius: 12px; background: #fff; }
+.ws-actions svg { width: 19px; height: 19px; fill: none; stroke: #14161a; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.ws-search { width: 100%; box-sizing: border-box; margin-bottom: 12px; padding: 11px 14px; border: 1px solid #e2e4ea; border-radius: 12px; background: #fff; font-size: 14px; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.ws-card { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 14px; border: 1px solid #e6e8ee; border-radius: 16px; background: #fff; text-align: left; color: #14161a; box-shadow: 0 1px 3px #14161a0d; }
+.ws-card:disabled { opacity: .5; }
+.ws-card small { color: #727784; font-size: 12px; }
+.ws-badge { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: linear-gradient(135deg, #5a72ff, #14161a); color: #fff; font-weight: 700; }
+.ws-sheet { position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end; background: #14161a66; }
+.ws-sheet-body { width: 100%; max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); border-radius: 20px 20px 0 0; background: #f7f8fa; color: #14161a; }
+.ws-close { float: right; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #e9ebf0; color: #14161a; }
+.ws-run { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); background: #fff; }
+.ws-run-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid #e6e8ee; }
+.ws-run iframe { flex: 1; border: 0; background: #fff; }

@@ -50,7 +50,13 @@ class ControlService : AccessibilityService() {
     }
 
     // Screen ka chhota JPEG (base64); sirf user ke "dekho" bolne par
-    fun look(ok: (String) -> Unit, fail: (String) -> Unit) {
+    fun textIn(box: Rect): String = nodes().filterNot { it.isPassword }.filter {
+        val bounds = Rect()
+        it.getBoundsInScreen(bounds)
+        box.contains(bounds.centerX(), bounds.centerY())
+    }.map { label(it) }.filter { it.isNotBlank() }.distinct().take(20).joinToString("\n")
+
+    fun look(ok: (String) -> Unit, fail: (String) -> Unit, crop: Rect? = null) {
         if (Build.VERSION.SDK_INT < 30) return fail("Screenshot ke liye Android 11+ chahiye.")
         if (nodes().any { it.isPassword }) return fail("Screen par password box hai, isliye screenshot nahi liya.")
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
@@ -59,8 +65,14 @@ class ControlService : AccessibilityService() {
                 val full = Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
                 buffer.close()
                 if (full == null) return fail("Screenshot nahi ban paaya.")
-                val scale = minOf(1f, 1280f / maxOf(full.width, full.height))
-                val small = Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
+                val part = if (crop == null) full else {
+                    val left = crop.left.coerceIn(0, full.width - 1)
+                    val top = crop.top.coerceIn(0, full.height - 1)
+                    Bitmap.createBitmap(full, left, top, crop.width().coerceIn(1, full.width - left),
+                        crop.height().coerceIn(1, full.height - top))
+                }
+                val scale = minOf(1f, 1280f / maxOf(part.width, part.height))
+                val small = Bitmap.createScaledBitmap(part, maxOf(1, (part.width * scale).toInt()), maxOf(1, (part.height * scale).toInt()), true)
                 val out = ByteArrayOutputStream()
                 small.compress(Bitmap.CompressFormat.JPEG, 70, out)
                 ok(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))

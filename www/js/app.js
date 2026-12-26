@@ -41,6 +41,15 @@
     var chatPanel = document.querySelector(".chat-panel");
     var terminalScreen = document.getElementById("airaTerminalScreen");
 
+    if (window.AiraWorkspace) window.AiraWorkspace.toggle(view === "Workspace");
+    if (view === "Workspace") {
+      chatPanel.style.display = "none";
+      chatPanel.setAttribute("aria-hidden", "true");
+      terminalScreen.classList.remove("active");
+      terminalScreen.setAttribute("aria-hidden", "true");
+      return;
+    }
+
     if (view === "Home") {
       chatPanel.style.display = "";
       chatPanel.setAttribute("aria-hidden", "false");

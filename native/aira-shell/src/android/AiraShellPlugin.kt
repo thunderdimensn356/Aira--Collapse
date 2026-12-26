@@ -61,6 +61,19 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "area") {
+            val service = ControlService.instance
+            if (service == null) {
+                callbackContext.error("Pehle chat mein 'phone on' likh kar phone control on karo.")
+                return true
+            }
+            cordova.activity.runOnUiThread {
+                AreaPicker(service).start()
+                cordova.activity.moveTaskToBack(true)
+                callbackContext.success()
+            }
+            return true
+        }
         if (action == "shot") {
             val service = ControlService.instance
             if (service == null) {
