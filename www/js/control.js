@@ -146,6 +146,14 @@
     const learned = teach(text);
     if (learned) return Promise.resolve(learned);
     text = aliases()[clean(text)] || text;
+    if (window.AiraAgent && /^(ruko|ruk jao|stop)$/.test(clean(text)) && window.AiraAgent.running()) {
+      window.AiraAgent.stop();
+      return Promise.resolve("Rok rahi hoon.");
+    }
+    if (window.AiraAgent && window.AiraAgent.wants(text)) {
+      pending = null;
+      return window.AiraAgent.run(text);
+    }
     let command = parse(text);
     let confirmed = false;
     if (pending && /^(haan|han|yes|ha)( karo)?[.!]?$/i.test(text.trim())) {

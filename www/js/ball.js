@@ -3,6 +3,7 @@ document.addEventListener("deviceready", function () {
   if (!window.AiraShell || !window.AiraLiteRTLM) return;
 
   window.AiraShell.ballListen(function (said) {
+    if (said === "__stop__") return window.AiraAgent.stop();
     let text = "";
     let cut = false;
     const show = function (value, done) {

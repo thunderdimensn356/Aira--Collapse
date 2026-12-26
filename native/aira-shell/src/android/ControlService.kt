@@ -43,6 +43,9 @@ class ControlService : AccessibilityService() {
         "type" -> type(arg)
         "screen" -> nodes().filterNot { it.isPassword }.map { label(it) }.filter { it.isNotBlank() }
             .distinct().take(30).joinToString("\n").ifEmpty { "Screen par padhne layak kuch nahi mila." }
+        "elements" -> elements()
+        "tapn" -> tapNumber(arg.toIntOrNull() ?: -1)
+        "enter" -> enter()
         else -> "Ye command nahi aati."
     }
 
@@ -64,6 +67,34 @@ class ControlService : AccessibilityService() {
             }
             override fun onFailure(errorCode: Int) = fail("Screenshot nahi mila (error $errorCode).")
         })
+    }
+
+    private var shown = listOf<AccessibilityNodeInfo>()
+
+    // Agent ke liye numbered list; password screen par kuch nahi
+    private fun elements(): String {
+        val all = nodes()
+        if (all.any { it.isPassword }) return "PASSWORD"
+        shown = all.filter { label(it).isNotEmpty() || it.isEditable }.take(60)
+        return shown.mapIndexed { i, node ->
+            "$i. ${label(node).take(70)}${if (node.isEditable) " [likhne ka box]" else ""}"
+        }.joinToString("\n").ifEmpty { "(koi element nahi)" }
+    }
+
+    private fun tapNumber(index: Int): String {
+        val node = shown.getOrNull(index) ?: return "Ye number nahi hai."
+        node.refresh()
+        if (RISKY.containsMatchIn(label(node))) return "CONFIRM"
+        return click(node, label(node))
+    }
+
+    private fun enter(): String {
+        val app = rootInActiveWindow?.packageName?.toString() ?: ""
+        // Chat apps mein enter se message chala ja sakta hai
+        if (Regex("whatsapp|telegram|messag|instagram|android\\.gm").containsMatchIn(app)) return "CONFIRM"
+        val field = rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return "Likhne ka box nahi mila."
+        if (Build.VERSION.SDK_INT < 30) return "Enter ke liye Android 11+ chahiye."
+        return done(field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id), "Enter dabaya.")
     }
 
     private fun done(ok: Boolean, text: String) = if (ok) text else "Nahi ho paaya."
@@ -101,6 +132,10 @@ class ControlService : AccessibilityService() {
             ?: all.firstOrNull { label(it).contains(name, true) }
             ?: return "Screen par '$name' nahi mila."
         if (!confirmed && RISKY.containsMatchIn("$name ${label(node)}")) return "CONFIRM"
+        return click(node, name)
+    }
+
+    private fun click(node: AccessibilityNodeInfo, name: String): String {
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isClickable) target = target.parent
         if (target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return "'$name' daba diya."

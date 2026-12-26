@@ -61,6 +61,18 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "shot") {
+            val service = ControlService.instance
+            if (service == null) {
+                callbackContext.error("Phone control band hai.")
+                return true
+            }
+            BallService.instance?.clearPanel()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                service.look({ callbackContext.success(it) }, { callbackContext.error(it) })
+            }, 300)
+            return true
+        }
         if (action == "look") {
             val question = args.getString(0)
             val api = AiraApi(cordova.context)

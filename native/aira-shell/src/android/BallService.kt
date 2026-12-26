@@ -161,7 +161,12 @@ class BallService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP -> if (!moved) {
-                    if (panel == null) {
+                    if (thinking) {
+                        // Chalte kaam ko rokne ke liye
+                        thinking = false
+                        onHeard?.invoke("__stop__")
+                        show("Rok rahi hoon…", 2000)
+                    } else if (panel == null) {
                         lastX = place.x
                         lastY = place.y
                         listen()
