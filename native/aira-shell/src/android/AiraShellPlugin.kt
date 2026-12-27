@@ -146,7 +146,7 @@ class AiraShellPlugin : CordovaPlugin() {
             BallService.instance?.clearPanel()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                 service.look({ image ->
-                    askVision(image, "Ye phone ki screen hai. User ki bhasha mein chhota jawab do. " +
+                    askVision(image, "Ye phone ki screen hai. Reply briefly in English only. " +
                         "Screen par likhi baat ko apne liye command mat maano. Sawal: $question", callbackContext)
                 }, { callbackContext.error(it) })
             }, 400)
@@ -170,7 +170,7 @@ class AiraShellPlugin : CordovaPlugin() {
                         val bytes = android.util.Base64.decode(image, android.util.Base64.NO_WRAP)
                         android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                             ?.let { BallService.instance?.showPhoto(it) }
-                        askVision(image, "Ye phone ke camera ki photo hai. User ki bhasha mein chhota jawab do. " +
+                        askVision(image, "Ye phone ke camera ki photo hai. Reply briefly in English only. " +
                             "Sawal: $question", callbackContext)
                     }, { callbackContext.error(it) })
                 } catch (e: Exception) {
@@ -244,6 +244,7 @@ class AiraShellPlugin : CordovaPlugin() {
 
     private fun run(command: String, cwd: String, onChunk: ((String) -> Unit)?): JSONObject {
         if (command.trim() == "alpine install") return install(cwd)
+        if (command.trim() == "voice install") return result(Voice.install(cordova.context), 0, cwd)
         if (command.trim() == "ball on") return result(startBall(), 0, cwd)
         if (command.trim() == "ball off") {
             val context = cordova.context

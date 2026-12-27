@@ -36,7 +36,7 @@ document.addEventListener("deviceready", function () {
 
     window.AiraApi.enabled().then(function (on) {
       if (!on) return local();
-      window.AiraApi.chat([{ role: "user", content: "Chhota jawab do (2-3 line). Agar ye phone par kaam karne ko kehta hai to sirf [[KAAM]] likho. " + said }])
+      window.AiraApi.chat([{ role: "user", content: "Reply in short English only (2-3 lines), never Hindi. Agar ye phone par kaam karne ko kehta hai to sirf [[KAAM]] likho. " + said }])
         .then(function (result) {
           if (result.text.indexOf("[[KAAM]]") === -1) return show(result.text, true);
           window.AiraAgent.run(said).then(function (reply) { show(reply, true); }, fail);
@@ -45,7 +45,7 @@ document.addEventListener("deviceready", function () {
 
     function local() {
     window.AiraLiteRTLM.initialize(function () {
-      window.AiraLiteRTLM.sendMessage("Chhota jawab do (2-3 line). " + said, function (chunk) {
+      window.AiraLiteRTLM.sendMessage("Reply in short English only (2-3 lines). " + said, function (chunk) {
         if (!chunk) return show(text.trim() || "Koi jawab nahi mila.", true);
         text += chunk;
         show(text, false);

@@ -149,6 +149,12 @@
   // Command na ho to null, warna jawab ka promise
   function handle(text) {
     if (!window.cordova || !window.AiraShell) return null;
+    if (/^voice install$/i.test(text.trim())) {
+      return new Promise(function (resolve) {
+        window.AiraShell.exec("voice install", "", function (r) { resolve(r.output); },
+          function (e) { resolve(String(e)); });
+      });
+    }
     const learned = teach(text);
     if (learned) return Promise.resolve(learned);
     text = aliases()[clean(text)] || text;

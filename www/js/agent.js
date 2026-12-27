@@ -10,7 +10,7 @@
     const job = waiting;
     waiting = null;
     if (!job) return "Kuch pending nahi hai.";
-    if (!yes) return "Theek hai, nahi bheja.";
+    if (!yes) return "Okay, not sent.";
     if (job.app) {
       await phone("open", job.app);
       await sleep(2000);
@@ -43,7 +43,7 @@
   }
 
   const RULES = "Tum AIRA ho aur user ke Android phone par ek kaam kar rahi ho. Har baar SIRF ek JSON do: " +
-    '{"action":"open|tap|type|enter|scroll_down|scroll_up|back|wait|done|fail","arg":"...","say":"chhota Hinglish note"}. ' +
+    '{"action":"open|tap|type|enter|scroll_down|scroll_up|back|wait|done|fail","arg":"...","say":"short note in English"}. ' +
     "open ka arg app ka poora naam (YouTube, Spotify). tap ka arg list wala number. type se pehle search box par tap karo, " +
     "type ke baad enter. Sirf 'gaana sunna hai' ho aur app na batayi ho to Spotify; na mile to YouTube. " +
     "Sahi gaana chalne lage tab done. Ads ho to Skip dabao ya wait karo. " +
@@ -69,8 +69,8 @@
     const prompt = "Android phone par kaam: " + goal + "\n" +
       (memo ? "User ki yaad rakhi baatein:\n" + memo + "\n" : "") +
       (feedback ? "Pichla plan:\n" + proposal.steps.join("\n") + "\nUser ka sudhaar: " + feedback + "\n" : "") +
-      'Sirf JSON do: {"say":"...","steps":["chhota Hinglish step", ...]}. "say" mein apne natural, dostana andaaz aur ' +
-      "user ki bhasha (roman Hinglish) mein plan batate hue poochho ki ye theek hai ya nahi; har baar naye shabdon mein. " +
+      'Sirf JSON do: {"say":"...","steps":["short English step", ...]}. "say" mein apne natural, dostana andaaz aur ' +
+      "simple ENGLISH mein (kabhi Hindi nahi) plan batate hue poochho ki ye theek hai ya nahi; har baar naye shabdon mein. " +
       "Zyada se zyada 6 step, sirf utna jitna user ne kaha. " +
       "'gaana/gaane/song sunna' ka matlab koi gaana chalana hai, ye shabd search mein MAT likhna; " +
       "gaane ka naam na ho to app khol kar Play dabao. say mein saaf batao kisko kya bhejoge ya kise call karoge, " +
@@ -112,7 +112,7 @@
     const current = proposal;
     if (/^(na|naa|nahi|nahin|no|cancel|rehne do|ruko|stop)$/.test(said)) {
       proposal = null;
-      return "Theek hai, kuch nahi kiya.";
+      return "Okay, I did nothing.";
     }
     if (isYes(said)) {
       proposal = null;
@@ -165,17 +165,17 @@
       for (let i = 0; i < MAX_STEPS; i++) {
         const next = await step(goal, history, hint, see);
         see = next.action === "look";
-        if (stopped) return "Rok diya.";
+        if (stopped) return "Stopped.";
         const arg = String(next.arg == null ? "" : next.arg);
-        if (next.action === "done") return next.say || "Ho gaya.";
-        if (next.action === "fail") return next.say || "Ye kaam nahi ho paaya.";
+        if (next.action === "done") return next.say || "Done.";
+        if (next.action === "fail") return next.say || "I could not do that.";
         const names = { open: "open", tap: "tapn", type: "type", enter: "enter", scroll_down: "down", scroll_up: "up", back: "back" };
         let result = "wait";
         // Call lagne se pehle bhi poochho
         const label = next.action === "tap" ? (lastElements.split("\n")[Number(arg)] || "").replace(/^\d+\. /, "").trim() : "";
         if (!approved && /call/i.test(goal) && /^(voice call|video call|call|dial)\b/i.test(label)) {
           waiting = { app: app, label: label };
-          return "Call lagaun?\n" + (next.say || goal) + "\n'haan' ya 'nahi' bolo.";
+          return "Should I call?\n" + (next.say || goal) + "\nSay yes or no.";
         }
         const line = next.action === "tap" ? (lastElements.split("\n")[Number(arg)] || "") : "";
         if (/meta ai/i.test(line) && !/meta/i.test(goal)) {
@@ -204,7 +204,7 @@
             continue;
           }
           waiting = { app: app, label: line };
-          return "Bhej doon?\nMessage: " + (typed || "(screen par likha hua)") + "\n" + (next.say || goal) + "\n'haan' ya 'nahi' bolo.";
+          return "Should I send it?\nMessage: " + (typed || "(screen par likha hua)") + "\n" + (next.say || goal) + "\nSay yes or no.";
         }
         if (next.action === "type") {
           typed = arg;
@@ -216,7 +216,7 @@
         if (/nahi/i.test(result)) see = true;
         await sleep(WAIT[next.action] || 800);
       }
-      return "Bahut steps ho gaye, ruk gayi. Screen check karo.";
+      return "Too many steps, so I stopped. Please check the screen.";
     } catch (error) {
       return "Ruk gayi: " + String(error);
     } finally {

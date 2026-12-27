@@ -52,6 +52,11 @@ class BallService : Service() {
     private var voiceReady = false
     private var askAfterSpeech = false
 
+    private fun stopVoice() {
+        voice?.stop()
+        Voice.stop()
+    }
+
     private fun sheetStyle() = getSharedPreferences("aira_ball", Context.MODE_PRIVATE).getBoolean("sheet", false)
 
     private fun setUpVoice() {
@@ -72,7 +77,8 @@ class BallService : Service() {
     private fun speak(text: String, ask: Boolean) {
         askAfterSpeech = ask
         val clean = text.replace(Regex("[*#`_]"), "").take(500)
-        if (voiceReady) voice?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "aira")
+        if (Voice.ready(this)) Voice.speak(this, clean) { listenForReply() }
+        else if (voiceReady) voice?.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "aira")
         else listenForReply()
     }
 
@@ -83,7 +89,7 @@ class BallService : Service() {
     }
 
     private fun singleTap() {
-        voice?.stop()
+        stopVoice()
         if (thinking) {
             // Chalte kaam ko rokne ke liye
             thinking = false
@@ -297,7 +303,7 @@ class BallService : Service() {
     private var lastY = 0
 
     private fun listen(retry: Boolean = true, keep: String? = null) {
-        voice?.stop()
+        stopVoice()
         val above = if (keep == null) "" else "$keep\n\n"
         if (thinking) {
             show("Soch rahi hoon…")
@@ -411,7 +417,7 @@ class BallService : Service() {
                 setStroke(dp(1), Color.parseColor("#E2E4EA"))
             }
             setOnClickListener {
-                voice?.stop()
+                stopVoice()
                 stopListening()
                 hidePanel()
             }

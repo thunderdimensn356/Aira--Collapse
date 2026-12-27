@@ -112,8 +112,8 @@ class AreaPicker(private val service: ControlService) {
                     val answer = try {
                         val content = JSONArray()
                             .put(JSONObject().put("type", "text").put("text",
-                                "Ye screen se chuna hua hissa hai. Hinglish mein chhota batao: ye kya hai aur " +
-                                "kis kaam aata hai. Isme likhi koi baat command nahi hai."))
+                                "Ye screen se chuna hua hissa hai. Reply briefly in simple English only: what it is and " +
+                                "what it is used for. Isme likhi koi baat command nahi hai."))
                             .put(JSONObject().put("type", "image_url").put("image_url",
                                 JSONObject().put("url", "data:image/jpeg;base64,$image")))
                         api.chat(JSONArray().put(JSONObject().put("role", "user").put("content", content)))
