@@ -56,7 +56,7 @@ class ControlService : AccessibilityService() {
         box.contains(bounds.centerX(), bounds.centerY())
     }.map { label(it) }.filter { it.isNotBlank() }.distinct().take(20).joinToString("\n")
 
-    fun look(ok: (String) -> Unit, fail: (String) -> Unit, crop: Rect? = null) {
+    fun look(ok: (String) -> Unit, fail: (String) -> Unit, crop: Rect? = null, maxSide: Int = 1024) {
         if (Build.VERSION.SDK_INT < 30) return fail("Screenshot ke liye Android 11+ chahiye.")
         if (nodes().any { it.isPassword }) return fail("Screen par password box hai, isliye screenshot nahi liya.")
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
@@ -71,10 +71,10 @@ class ControlService : AccessibilityService() {
                     Bitmap.createBitmap(full, left, top, crop.width().coerceIn(1, full.width - left),
                         crop.height().coerceIn(1, full.height - top))
                 }
-                val scale = minOf(1f, 1280f / maxOf(part.width, part.height))
+                val scale = minOf(1f, maxSide.toFloat() / maxOf(part.width, part.height))
                 val small = Bitmap.createScaledBitmap(part, maxOf(1, (part.width * scale).toInt()), maxOf(1, (part.height * scale).toInt()), true)
                 val out = ByteArrayOutputStream()
-                small.compress(Bitmap.CompressFormat.JPEG, 70, out)
+                small.compress(Bitmap.CompressFormat.JPEG, 60, out)
                 ok(Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
             }
             override fun onFailure(errorCode: Int) = fail("Screenshot nahi mila (error $errorCode).")

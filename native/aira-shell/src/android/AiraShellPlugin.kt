@@ -127,7 +127,7 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             BallService.instance?.clearPanel()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                service.look({ callbackContext.success(it) }, { callbackContext.error(it) })
+                service.look({ callbackContext.success(it) }, { callbackContext.error(it) }, maxSide = 768)
             }, 300)
             return true
         }

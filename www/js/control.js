@@ -169,7 +169,7 @@
         return list ? list.split("\n").map(function (l, i) { return (i + 1) + ". " + l; }).join("\n") : "Abhi kuch yaad nahi.";
       });
     }
-    if (/\byaad (rakh(na|o|ana|lo|na ki)?|rakho)\b/i.test(text)) {
+    if (/\byaad (rakh(na|o|ana|lo|na ki)?|rakho)\b|\b(agli baar|aage se|aise nahi|galat (kiya|tha|kar diya))\b/i.test(text)) {
       return memory("add", text).then(function () { return "Yaad rakh liya: " + text; });
     }
     if (window.AiraAgent && window.AiraAgent.waiting()) {
