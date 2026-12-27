@@ -81,6 +81,17 @@
     }
   }
 
+  // "chalo ye kar do execute" bhi haan hi hai
+  const YES_WORDS = new Set(("haan haa han ha hmm yes ji ok okay chalo chal karo kar kardo do de dedo execute start shuru " +
+    "sahi theek thik hai he ye yeh isko ise bhai aira sab bilkul done bhej bhejo send go please ab to toh na").split(" "));
+  const YES_CORE = /\b(haan|haa|han|ha|yes|ok|okay|chalo|karo|kardo|execute|start|shuru|sahi|theek|thik|bilkul|bhejo|bhej|send|go)\b/;
+
+  function isYes(text) {
+    const said = text.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
+    if (!said || said === "na" || !YES_CORE.test(said)) return false;
+    return said.split(/\s+/).every(function (w) { return YES_WORDS.has(w); });
+  }
+
   async function answer(text) {
     const said = text.toLowerCase().replace(/[.!?]+$/, "").trim();
     const current = proposal;
@@ -88,7 +99,7 @@
       proposal = null;
       return "Theek hai, kuch nahi kiya.";
     }
-    if (/^(haan|haa|han|ha|haan ji|ha ji|yes|yes please|sahi hai|ok|okay|karo|kar do|haan karo|haan kar do|sab sahi( hai)?)$/.test(said)) {
+    if (isYes(said)) {
       proposal = null;
       return execute(current.goal, current.steps);
     }
@@ -191,6 +202,7 @@
     waiting: function () { return !!waiting; },
     run: run,
     answer: answer,
+    isYes: isYes,
     planning: function () { return !!proposal && Date.now() - proposal.at < 300000; },
     stop: function () { stopped = true; },
     running: function () { return running; }
