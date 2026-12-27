@@ -18,6 +18,7 @@
     ["api", "API settings", "Models aur keys"],
     ["terminal", "Terminal", "Code likho aur chalao"],
     ["image", "Image creator", "Google Colab"],
+    ["ahk", "A-h-k", "Apps ki desktop jagah"],
     [null, "Voice studio", "Jaldi aayega"]
   ];
 
@@ -87,6 +88,7 @@
   function ownerAction(id) {
     used(id);
     if (id === "image") imageCreator();
+    if (id === "ahk") window.AiraAhk.open();
     if (id === "api") window.AiraApi.open();
     if (id === "terminal") document.querySelector("[data-view='Terminal']").click();
     if (id === "area") {

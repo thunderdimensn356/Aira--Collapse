@@ -87,6 +87,34 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "apps") {
+            cordova.threadPool.execute {
+                val manager = cordova.context.packageManager
+                val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val list = JSONArray()
+                manager.queryIntentActivities(main, 0)
+                    .map { it.loadLabel(manager).toString() to it.activityInfo.packageName }
+                    .sortedBy { it.first.lowercase() }
+                    .forEach { list.put(JSONObject().put("label", it.first).put("pkg", it.second)) }
+                callbackContext.success(list)
+            }
+            return true
+        }
+        if (action == "launch") {
+            val launch = cordova.context.packageManager.getLaunchIntentForPackage(args.getString(0))
+            if (launch == null) {
+                callbackContext.error("Ye app khul nahi sakti.")
+                return true
+            }
+            val density = cordova.context.resources.displayMetrics.density
+            val side = { i: Int -> (args.getDouble(i) * density).toInt() }
+            // Freeform support ho to app isi area mein khulegi, warna poori screen
+            val options = android.app.ActivityOptions.makeBasic()
+                .setLaunchBounds(android.graphics.Rect(side(1), side(2), side(3), side(4)))
+            cordova.activity.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle())
+            callbackContext.success()
+            return true
+        }
         if (action == "tab") {
             val url = args.getString(0)
             if (!url.startsWith("https://")) {
