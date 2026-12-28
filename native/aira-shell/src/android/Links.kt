@@ -123,6 +123,12 @@ class Links(private val service: ControlService) {
         }
 
         fun waitAnswer(before: Set<String>, last: String, same: Int, seconds: Int) {
+            // Sirf usi app ki screen padho, AIRA ya kisi aur ki nahi
+            if (service.rootInActiveWindow?.packageName?.toString() != pkg) {
+                if (seconds >= 60) return fail("App se hat gaye, jawab nahi padh paayi.")
+                handler.postDelayed({ waitAnswer(before, last, 0, seconds + 1) }, 1000)
+                return
+            }
             val fresh = texts().filter { it !in before && it != question }.joinToString("\n")
             val count = if (fresh.isNotEmpty() && fresh == last) same + 1 else 0
             if (count >= 4 || seconds >= 60) {
@@ -137,7 +143,7 @@ class Links(private val service: ControlService) {
             val field = nodes().firstOrNull { boxId.isNotEmpty() && it.viewIdResourceName == boxId }
                 ?: nodes().firstOrNull { it.isEditable && !it.isPassword }
             if (field == null || service.rootInActiveWindow?.packageName?.toString() != pkg) {
-                if (tries >= 8) return fail("Message box nahi mila.")
+                if (tries >= 15) return fail("Message box nahi mila.")
                 handler.postDelayed({ write(tries + 1) }, 1000)
                 return
             }

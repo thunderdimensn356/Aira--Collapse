@@ -27,6 +27,16 @@ class AiraShellPlugin : CordovaPlugin() {
             callbackContext.success()
             return true
         }
+        if (action == "apiOne") {
+            cordova.threadPool.execute {
+                try {
+                    callbackContext.success(AiraApi(cordova.context).chat(args.getJSONArray(1), args.getString(0)))
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "API error")
+                }
+            }
+            return true
+        }
         if (action.startsWith("api")) {
             cordova.threadPool.execute {
                 try {
@@ -150,7 +160,13 @@ class AiraShellPlugin : CordovaPlugin() {
                 putInt("android.support.customtabs.extra.TOOLBAR_COLOR", android.graphics.Color.parseColor("#14161A"))
             }
             try {
-                cordova.activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).putExtras(extras))
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).putExtras(extras)
+                try {
+                    // Chrome chuno, warna link seedha us app mein khul sakta hai
+                    cordova.activity.startActivity(Intent(view).setPackage("com.android.chrome"))
+                } catch (e: android.content.ActivityNotFoundException) {
+                    cordova.activity.startActivity(view)
+                }
                 callbackContext.success()
             } catch (e: Exception) {
                 callbackContext.error("Koi browser nahi mila.")

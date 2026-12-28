@@ -129,11 +129,11 @@ class AiraApi(context: Context) {
             .joinToString("\n") { list.getJSONObject(it).getString("id").removePrefix("models/") }
     }
 
-    fun chat(messages: JSONArray): JSONObject {
+    fun chat(messages: JSONArray, forced: String? = null): JSONObject {
         val first = prefs.getString("first", "gemini") ?: "gemini"
         // Ball se ek API chuni ho to sirf wahi chalegi
         val only = prefs.getString("only", "") ?: ""
-        val order = if (only.isNotEmpty()) listOf(only) else listOf(first) + urls.keys.filter { it != first }
+        val order = if (forced != null) listOf(forced) else if (only.isNotEmpty()) listOf(only) else listOf(first) + urls.keys.filter { it != first }
         val failures = mutableListOf<String>()
         for (provider in order) {
             val key = key(provider)
