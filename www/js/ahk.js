@@ -23,7 +23,9 @@
     const desk = make("div", "ahk-desk");
     const close = make("button", "", "✕");
     close.onclick = function () { root.remove(); };
-    bar.append(make("b", "", "AUE"), make("small", "", "Ungli se area khincho"), close);
+    const link = make("button", "", "◎ Link");
+    link.onclick = function () { call("pick").catch(function (e) { alert(String(e)); }); };
+    bar.append(make("b", "", "AUE"), make("small", "", "Ungli se area khincho"), link, close);
     // Cursor aur touchpad: ungli khiskao = cursor chale, halka tap = click
     const cursor = make("div", "ahk-cursor");
     cursor.innerHTML = "<svg viewBox='0 0 24 24'><path d='M4 2l16 11-7 1 4 7-3 1-4-7-6 5z'/></svg>";

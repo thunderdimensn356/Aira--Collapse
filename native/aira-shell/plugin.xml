@@ -39,6 +39,7 @@
         <source-file src="src/android/AreaPicker.kt" target-dir="java/com/aira/shell" />
         <source-file src="src/android/Voice.kt" target-dir="java/com/aira/shell" />
         <source-file src="estelle.wav" target-dir="app/src/main/assets/aira" />
+        <source-file src="src/android/Links.kt" target-dir="java/com/aira/shell" />
         <source-file src="src/android/BallService.kt" target-dir="java/com/aira/shell" />
         <config-file target="AndroidManifest.xml" parent="/manifest">
             <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

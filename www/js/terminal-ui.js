@@ -78,6 +78,10 @@
       return;
     }
 
+    if (/^\/aira\b/i.test(text) && window.AiraLinks) {
+      window.AiraLinks.handle(text).then(function (reply) { terminal.writeln(reply); });
+      return;
+    }
     runShell(text);
   }
 

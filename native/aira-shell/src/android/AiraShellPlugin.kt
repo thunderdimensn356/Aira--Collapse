@@ -87,6 +87,29 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "pick" || action == "ask") {
+            val service = ControlService.instance
+            if (service == null) {
+                callbackContext.error("Pehle 'phone on' se phone control on karo.")
+                return true
+            }
+            cordova.activity.runOnUiThread {
+                try {
+                    if (action == "pick") {
+                        Links(service).pick()
+                        cordova.activity.moveTaskToBack(true)
+                        callbackContext.success()
+                    } else {
+                        BallService.instance?.clearPanel()
+                        Links(service).ask(args.getString(0), args.getString(1), args.getString(2), args.getBoolean(3),
+                            { callbackContext.success(it) }, { callbackContext.error(it) })
+                    }
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "Link error")
+                }
+            }
+            return true
+        }
         if (action == "apps") {
             cordova.threadPool.execute {
                 val manager = cordova.context.packageManager

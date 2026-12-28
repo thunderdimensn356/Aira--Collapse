@@ -155,6 +155,8 @@
           function (e) { resolve(String(e)); });
       });
     }
+    const link = window.AiraLinks && window.AiraLinks.handle(text);
+    if (link) return link;
     const learned = teach(text);
     if (learned) return Promise.resolve(learned);
     text = aliases()[clean(text)] || text;

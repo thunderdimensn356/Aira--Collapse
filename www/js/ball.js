@@ -9,7 +9,7 @@ document.addEventListener("deviceready", function () {
     const show = function (value, done) {
       const agent = window.AiraAgent;
       // Plan ya bhejne ki haan chahiye to bolne ke baad mic khud khulega
-      window.AiraShell.ballAnswer(value, done, done && !!agent && (agent.planning() || agent.waiting()));
+      window.AiraShell.ballAnswer(value, done, done && ((!!agent && (agent.planning() || agent.waiting())) || !!(window.AiraLinks && window.AiraLinks.asking())));
     };
     const fail = function (error) {
       if (cut) return show(text + "…", true);
