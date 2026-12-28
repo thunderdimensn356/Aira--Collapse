@@ -109,8 +109,12 @@ class Links(private val service: ControlService) {
     // App kholo, box mein likho, bhejo; bg ho to jawab padh kar wapas AIRA par aao
     fun ask(pkg: String, boxId: String, question: String, background: Boolean,
             ok: (String) -> Unit, fail: (String) -> Unit) {
-        val launch = service.packageManager.getLaunchIntentForPackage(pkg) ?: return fail("App nahi khuli.")
+        // Gemini ka box Google app ke naam se dikhta hai, par kholna Gemini app ko hai
+        val gemini = if (pkg == "com.google.android.googlequicksearchbox")
+            service.packageManager.getLaunchIntentForPackage("com.google.android.apps.bard") else null
+        val launch = gemini ?: service.packageManager.getLaunchIntentForPackage(pkg) ?: return fail("App nahi khuli.")
         service.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        if (question.isEmpty()) return ok("Khol diya.")
 
         fun back() {
             service.packageManager.getLaunchIntentForPackage(service.packageName)?.let {

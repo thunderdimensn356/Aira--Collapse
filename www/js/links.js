@@ -11,7 +11,7 @@
   };
 
   function learn(text) {
-    const m = text.match(/^\/aira\s+learn\s+(aira:\/\/fn\?\S+)\s*([\w-]*)$/i);
+    const m = text.replace(/["'<>“”]/g, "").match(/^\/aira\s+learn\s+(aira:\/\/fn\?\S+)\s*([\w-]*)$/i);
     if (!m) return "Aise likho: /aira learn <link> gemini";
     const q = new URL(m[1]).searchParams;
     const app = q.get("app") || "";
@@ -35,7 +35,10 @@
     }
     const links = load();
     if (!Object.prototype.hasOwnProperty.call(links, said)) return null;
-    asking = links[said];
+    const link = links[said];
+    // Foreground: bas app kholo. Sawal sirf background (bg) mein
+    if (link.mode !== "bg") return call("ask", [link.app, "", "", false]);
+    asking = link;
     return Promise.resolve("What do you want to ask " + said.replace(/ bg$/, "") + "? Say cut to cancel.");
   }
 

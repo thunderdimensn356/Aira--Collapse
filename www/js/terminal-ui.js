@@ -78,8 +78,9 @@
       return;
     }
 
-    if (/^\/aira\b/i.test(text) && window.AiraLinks) {
-      window.AiraLinks.handle(text).then(function (reply) { terminal.writeln(reply); });
+    const link = window.AiraLinks && window.AiraLinks.handle(text);
+    if (link) {
+      link.then(function (reply) { terminal.writeln(reply); });
       return;
     }
     runShell(text);
