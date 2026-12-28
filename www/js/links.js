@@ -15,17 +15,17 @@
     claude: "https://claude.ai/new", grok: "https://grok.com/" };
   const PROVIDER = { gemini: "gemini", chatgpt: "openai", grok: "xai" };
 
+  // bg mein app kabhi nahi kholte; jawab sirf API se aata hai
   async function ask(link, name, question) {
     const provider = PROVIDER[name];
-    if (provider) {
-      const config = await call("apiConfig");
-      const set = config && config.providers && config.providers[provider];
-      if (set && set.hasKey && set.models) {
-        const result = await call("apiOne", [provider, [{ role: "user", content: question }]]);
-        return result.text || "API se jawab nahi mila:\n" + result;
-      }
+    if (!provider) return "'" + name + "' peeche se nahi chal sakti, iski koi API nahi judi. App kholne ke liye '" + name + "' bolo.";
+    const config = await call("apiConfig");
+    const set = config && config.providers && config.providers[provider];
+    if (!set || !set.hasKey || !set.models) {
+      return "Background ke liye " + provider + " ki API key aur model chahiye. Chat mein 'api' likh kar save karo.";
     }
-    return call("ask", [link.app, link.box, question, true]);
+    const result = await call("apiOne", [provider, [{ role: "user", content: question }]]);
+    return result.text || "API se jawab nahi mila:\n" + result;
   }
 
   function learn(text) {
