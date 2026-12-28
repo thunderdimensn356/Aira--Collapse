@@ -23,9 +23,45 @@
     const desk = make("div", "ahk-desk");
     const close = make("button", "", "✕");
     close.onclick = function () { root.remove(); };
-    bar.append(make("b", "", "A-h-k"), make("small", "", "Ungli se area khincho"), close);
-    root.append(bar, desk);
+    bar.append(make("b", "", "AUE"), make("small", "", "Ungli se area khincho"), close);
+    // Cursor aur touchpad: ungli khiskao = cursor chale, halka tap = click
+    const cursor = make("div", "ahk-cursor");
+    cursor.innerHTML = "<svg viewBox='0 0 24 24'><path d='M4 2l16 11-7 1 4 7-3 1-4-7-6 5z'/></svg>";
+    const pad = make("div", "ahk-pad", "Touchpad: khiskao, click ke liye tap");
+    root.append(bar, desk, pad, cursor);
     document.body.appendChild(root);
+
+    let cx = window.innerWidth / 2;
+    let cy = window.innerHeight / 3;
+    const moveCursor = function (dx, dy) {
+      cx = Math.max(0, Math.min(window.innerWidth - 2, cx + dx));
+      cy = Math.max(0, Math.min(window.innerHeight - 2, cy + dy));
+      cursor.style.transform = "translate(" + cx + "px," + cy + "px)";
+    };
+    moveCursor(0, 0);
+    pad.onpointerdown = function (down) {
+      let x = down.clientX;
+      let y = down.clientY;
+      let travelled = 0;
+      pad.setPointerCapture(down.pointerId);
+      pad.onpointermove = function (move) {
+        const dx = move.clientX - x;
+        const dy = move.clientY - y;
+        x = move.clientX;
+        y = move.clientY;
+        travelled += Math.abs(dx) + Math.abs(dy);
+        moveCursor(dx * 1.8, dy * 1.8);
+      };
+      pad.onpointerup = function () {
+        pad.onpointermove = pad.onpointerup = null;
+        if (travelled > 10) return;
+        const target = document.elementFromPoint(cx, cy);
+        const button = target && target.closest("button, input");
+        if (!button || !root.contains(button)) return;
+        if (button.tagName === "INPUT") button.focus();
+        else button.click();
+      };
+    };
 
     const save = function () {
       try { localStorage.setItem("airaAhk", JSON.stringify(tiles)); } catch (e) { alert("Save nahi hua."); }

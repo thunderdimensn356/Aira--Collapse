@@ -18,7 +18,7 @@
     ["api", "API settings", "Models aur keys"],
     ["terminal", "Terminal", "Code likho aur chalao"],
     ["image", "Image creator", "Google Colab"],
-    ["ahk", "A-h-k", "Apps ki desktop jagah"],
+    ["ahk", "AUE", "AIRA Unified Environment"],
     [null, "Voice studio", "Jaldi aayega"]
   ];
 
