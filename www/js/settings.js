@@ -15,7 +15,7 @@
         "<div class='ws-grid'>" +
         "<button class='ws-card' data-style='card'><b>Chhota card</b><small>Ball ke bagal mein</small></button>" +
         "<button class='ws-card' data-style='sheet'><b>Neeche wali sheet</b><small>Neeche se upar slide</small></button>" +
-        "</div></div>";
+        "</div><h4>Storage</h4><button class='ws-card' data-storage='1'><b>Phone ya Drive badlo</b></button></div>";
       const mark = function (value) {
         back.querySelectorAll("[data-style]").forEach(function (b) {
           b.style.borderColor = b.dataset.style === value ? "#2f4bff" : "";
@@ -24,6 +24,7 @@
       };
       back.onclick = function (event) {
         if (event.target === back || event.target.closest(".ws-close")) return back.remove();
+        if (event.target.closest("[data-storage]")) { back.remove(); return window.AiraStorage.open(); }
         const chosen = event.target.closest("[data-style]");
         if (chosen) style(chosen.dataset.style).then(mark);
       };

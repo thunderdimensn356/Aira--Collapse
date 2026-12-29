@@ -150,7 +150,7 @@ class AiraShellPlugin : CordovaPlugin() {
         }
         if (action == "tab") {
             val url = args.getString(0)
-            if (!url.startsWith("https://")) {
+            if (!url.startsWith("https://") && !url.startsWith("http://127.0.0.1:")) {
                 callbackContext.error("Sirf https link khulta hai.")
                 return true
             }
@@ -394,7 +394,8 @@ class AiraShellPlugin : CordovaPlugin() {
             // "pkg install x" ko "apk add x" banata hai
             val script = "trap 'pwd > /aira/${pwd.name}' EXIT\n" +
                 "pkg() { if [ \"\$1\" = install ]; then shift; apk add \"\$@\"; else apk \"\$@\"; fi; }\n" +
-                command
+                "[ -f /root/.aira-drive.sh ] && . /root/.aira-drive.sh\n" +
+                command + "\n_s=\$?; type drive_sync >/dev/null 2>&1 && drive_sync; exit \$_s"
             val builder = ProcessBuilder(
                 "$nativeDir/libproot.so", "--kill-on-exit", "--link2symlink", "-0",
                 "-r", rootfs.absolutePath,
