@@ -40,6 +40,14 @@
         <source-file src="src/android/Voice.kt" target-dir="java/com/aira/shell" />
         <source-file src="estelle.wav" target-dir="app/src/main/assets/aira" />
         <source-file src="src/android/Links.kt" target-dir="java/com/aira/shell" />
+        <!-- App ka data cloud backup mein na jaye -->
+        <edit-config file="AndroidManifest.xml" mode="merge" target="/manifest/application">
+            <application android:allowBackup="false" />
+        </edit-config>
+        <source-file src="src/android/Lock.kt" target-dir="java/com/aira/shell" />
+        <config-file target="AndroidManifest.xml" parent="/manifest">
+            <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+        </config-file>
         <source-file src="src/android/BallService.kt" target-dir="java/com/aira/shell" />
         <config-file target="AndroidManifest.xml" parent="/manifest">
             <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />

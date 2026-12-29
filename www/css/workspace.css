@@ -33,3 +33,14 @@
 .ahk-cursor { position: fixed; left: 0; top: 0; z-index: 5; width: 22px; height: 22px; pointer-events: none; }
 .ahk-cursor svg { width: 100%; height: 100%; fill: #fff; stroke: #2f4bff; stroke-width: 1.5; }
 .ahk-list { z-index: 2; bottom: 160px; }
+.lk { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; background: #0f1115; color: #fff; }
+.lk h2 { margin: 4px 0; font-size: 19px; font-weight: 600; }
+.lk p { min-height: 18px; margin: 0; color: #ff8d8d; font-size: 13px; text-align: center; }
+.lk-logo { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 20px; background: linear-gradient(135deg, #5a72ff, #1b1e26); font-size: 26px; font-weight: 700; }
+.lk-dots { display: flex; gap: 14px; margin: 6px 0 14px; }
+.lk-dots i { width: 12px; height: 12px; border: 1.5px solid #6d7382; border-radius: 50%; }
+.lk-dots i.on { border-color: #5a72ff; background: #5a72ff; }
+.lk-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; }
+.lk-pad button { width: 72px; height: 72px; border: 0; border-radius: 50%; background: #1b1e26; color: #fff; font-size: 24px; }
+.lk-pad button:active { background: #2f4bff; }
+.lk-skip { border: 0; background: none; color: #9aa0ad; padding: 10px; }

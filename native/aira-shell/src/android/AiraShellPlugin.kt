@@ -120,6 +120,33 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "lockStatus" || action == "lockCheck" || action == "lockSet") {
+            cordova.threadPool.execute {
+                val lock = Lock(cordova.context)
+                try {
+                    when (action) {
+                        "lockStatus" -> {
+                            val status = lock.status()
+                            secureWindow(status.getBoolean("set"))
+                            callbackContext.success(status)
+                        }
+                        "lockCheck" -> callbackContext.success(lock.check(args.getString(0)))
+                        else -> {
+                            val result = lock.set(args.getString(0), args.getString(1))
+                            if (result == "ok") secureWindow(true)
+                            callbackContext.success(result)
+                        }
+                    }
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "Lock error")
+                }
+            }
+            return true
+        }
+        if (action == "lockBio") {
+            fingerprint(callbackContext)
+            return true
+        }
         if (action == "apps") {
             cordova.threadPool.execute {
                 val manager = cordova.context.packageManager
@@ -319,6 +346,38 @@ class AiraShellPlugin : CordovaPlugin() {
             return result("Floating ball band.", 0, cwd)
         }
         return if (installed()) runAlpine(command, cwd, onChunk) else runAndroid(command, cwd, onChunk)
+    }
+
+    // Lock laga ho to recents aur screenshot mein app ka content na dikhe
+    private fun secureWindow(on: Boolean) {
+        cordova.activity.runOnUiThread {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
+            if (on) cordova.activity.window.addFlags(flag) else cordova.activity.window.clearFlags(flag)
+        }
+    }
+
+    private fun fingerprint(callback: CallbackContext) {
+        if (Build.VERSION.SDK_INT < 28) return callback.error("Fingerprint is phone par nahi.")
+        cordova.activity.runOnUiThread {
+            try {
+                val executor = cordova.activity.mainExecutor
+                val prompt = android.hardware.biometrics.BiometricPrompt.Builder(cordova.activity)
+                    .setTitle("AIRA kholo")
+                    .setNegativeButton("PIN use karo", executor) { _, _ -> callback.error("") }
+                    .build()
+                prompt.authenticate(android.os.CancellationSignal(), executor,
+                    object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(
+                            result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult) {
+                            Lock(cordova.context).unlocked()
+                            callback.success()
+                        }
+                        override fun onAuthenticationError(code: Int, text: CharSequence) = callback.error("")
+                    })
+            } catch (e: Exception) {
+                callback.error("Fingerprint nahi chala, PIN daalo.")
+            }
+        }
     }
 
     private fun askVision(image: String, prompt: String, callback: CallbackContext) {
