@@ -37,7 +37,7 @@
     await stream("alpine install", function () {});
     log("Drive ka saaman laa rahi hoon…");
     await stream("command -v rclone >/dev/null || apk add rclone", function () {});
-    await stream("rclone config create gd drive client_id=" + id + " client_secret=" + secret + " scope=drive.file", show);
+    await stream("rclone lsf gd: >/dev/null 2>&1 || rclone config create gd drive client_id=" + id + " client_secret=" + secret + " scope=drive.file", show);
     await stream("rclone mkdir gd:AIRA && mkdir -p /root/drive && cat > /root/.aira-drive.sh <<'AIRAEND'\n" +
       WRAPPER + "\nAIRAEND", function () {});
   }
@@ -45,7 +45,7 @@
   function open() {
     const box = document.createElement("div");
     box.className = "ws-sheet";
-    box.innerHTML = "<div class='ws-sheet-body'><h3>Files kahan rakhein?</h3><div class='ws-grid'>" +
+    box.innerHTML = "<div class='ws-sheet-body'><button class='ws-close'>✕</button><h3>Files kahan rakhein?</h3><div class='ws-grid'>" +
       "<button class='ws-card' data-pick='phone'><b>Phone storage</b><small>Tez, offline, phone ki jagah lagegi</small></button>" +
       "<button class='ws-card' data-pick='drive'><b>Google Drive</b><small>Phone ki jagah bachegi, internet chahiye</small></button></div>" +
       "<div id='stForm' hidden><input class='ws-search' id='stId' placeholder='Google client ID' autocapitalize='none'>" +
@@ -57,6 +57,7 @@
     let busy = false;
 
     box.onclick = async function (event) {
+      if (event.target.closest(".ws-close")) return box.remove();
       const button = event.target.closest("[data-pick]");
       if (!button || busy) return;
       const pick = button.dataset.pick;
@@ -75,6 +76,7 @@
         await connect(id, secret, log);
         save("drive");
         log("Drive jud gayi. Terminal mein: cd ~/drive");
+        box.querySelector(".ws-close").scrollIntoView();
         setTimeout(function () { box.remove(); }, 4000);
       } catch (error) {
         log(String(error));
