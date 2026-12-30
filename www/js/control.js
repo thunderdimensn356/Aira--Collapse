@@ -172,9 +172,27 @@
     };
     const drop = clean(text).match(/^yaad (\d+) (?:hatao|bhool jao|delete karo)$/);
     if (drop) return memory("remove", drop[1]);
-    if (/^(meri yaadein|yaad kya hai|kya yaad hai)( dikhao| batao)?$/.test(clean(text))) {
+    if (/^(meri yaadein|yaad kya hai|kya yaad hai|yaad batao|kya yaad rakha)( dikhao| batao)?$/.test(clean(text))) {
       return memory("read", "").then(function (list) {
         return list ? list.split("\n").map(function (l, i) { return (i + 1) + ". " + l; }).join("\n") : "Abhi kuch yaad nahi.";
+      });
+    }
+    // "number batao", "jo number/code yaad rakha", "mera code kya hai" — native memory se seedha jawab
+    if (/\b(number|code|password|pin|key)\b.*(batao|kya hai|yaad|bolo|tell)|jo\s+(number|code|password|pin).*(yaad|rakha)/i.test(text) ||
+        /^(number|code|password|pin)\s*(batao|bolo|kya hai)?$/i.test(clean(text))) {
+      return memory("read", "").then(function (list) {
+        if (!list) return "Abhi koi number/code yaad nahi.";
+        const lines = list.split("\n").filter(Boolean);
+        const relevant = lines.filter(function (l) {
+          return /\b(number|code|password|pin|key|[a-z0-9]{3,})\b/i.test(l);
+        });
+        const pick = (relevant.length ? relevant : lines).slice(-3);
+        if (pick.length === 1) {
+          const m = pick[0].match(/(?:remember|yaad\s+(?:rakh\w*|rakho))\s*[:\-]?\s*(.+)/i);
+          const val = m ? m[1].trim() : pick[0];
+          return "Yaad rakha hua: " + val;
+        }
+        return pick.map(function (l, i) { return (i + 1) + ". " + l; }).join("\n");
       });
     }
     if (/\byaad (rakh(na|o|ana|lo|na ki)?|rakho)\b|\b(agli baar|aage se|aise nahi|galat (kiya|tha|kar diya))\b/i.test(text)) {
