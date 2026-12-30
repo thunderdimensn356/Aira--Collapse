@@ -13,6 +13,7 @@
 
     let busy = false;
     let initialized = false;
+    let lastResearch = null; // last web research result (for zip/file attach)
 
     function scrollBottom() {
       messages.scrollTop = messages.scrollHeight;
@@ -413,6 +414,21 @@
       recent.push(value);
       if (recent.length > 3) recent.shift();
 
+      // Attachment / zip request (uses last research)
+      if (window.AiraAttachments && window.AiraAttachments.wantsAttachment(value)) {
+        try {
+          const reply = await window.AiraAttachments.handle(value, lastResearch);
+          typing.remove();
+          await typeText(addAIMessage(), reply || "File nahi ban payi.");
+        } catch (e) {
+          typing.remove();
+          await typeText(addAIMessage(), "Attachment error: " + String(e.message || e));
+        }
+        busy = false;
+        send.disabled = false;
+        return;
+      }
+
       let command = pluginCommand(value);
       let searchLine = "";
       // Installed plugin ka naam liya to README seedha dikhao (model lines chhod deta hai)
@@ -530,6 +546,7 @@
             deep: /deep|detail|full|open page|read page/i.test(value)
           });
           fullResearch = research;
+          lastResearch = research; // for later "zip banao" / "file save"
           researchResults = research.results || [];
           const imgCount = (research.images || []).length;
           if (activity) {
