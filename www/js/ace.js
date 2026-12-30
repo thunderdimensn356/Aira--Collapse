@@ -18,7 +18,9 @@
   const cut = function (text, n) { return text.length > n ? text.slice(0, n) + "…" : text; };
   const system = function () {
     const c = chat();
-    return (c.persona ? "\nIs chat mein tumhara persona: " + c.persona : "") +
+    const facts = (c.facts || []).join("\n- ");
+    return (facts ? "\nUser ne ye yaad rakhne ko kaha hai (poochne par yahin se batao):\n- " + facts : "") +
+      (c.persona ? "\nIs chat mein tumhara persona: " + c.persona : "") +
       (c.summary ? "\nPurani baaton ka saar:\n" + c.summary : "");
   };
   const recent = function () {
@@ -50,6 +52,48 @@
     }
     c.summary = summary.slice(-900);
     save();
+  }
+
+  const REMEMBER = /\bremember\b|\byaad (rakh\w*|rakho)\b/i;
+
+  // Drive chuni ho to har chat ka folder: AIRA/my memory/<chat>/
+  const onDrive = function () {
+    try { return localStorage.getItem("airaStorage") === "drive" && !!window.AiraShell; } catch (e) { return false; }
+  };
+  const folder = function (name) { return name.replace(/[^\p{L}\p{M}\p{N} _-]/gu, "_"); };
+  const encode = function (text) { return btoa(unescape(encodeURIComponent(text))); };
+  const exec = function (command) {
+    return new Promise(function (resolve, reject) {
+      window.AiraShell.exec(command, "", function (r) { r.code === 0 ? resolve(r.output) : reject(r.output); }, reject);
+    });
+  };
+  function upload(name) {
+    const c = data.chats[name];
+    if (!onDrive() || !c) return;
+    const path = "gd:AIRA/my memory/" + folder(name);
+    const readable = "Yaad:\n" + (c.facts || []).join("\n") + "\n\nSaar:\n" + c.summary + "\n\nBaatein:\n" +
+      c.msgs.map(function (m) { return (m.r === "u" ? "User: " : "AIRA: ") + m.t; }).join("\n");
+    const put = function (file, text) {
+      return "echo " + encode(text) + " | base64 -d | rclone rcat '" + path + "/" + file + "'";
+    };
+    exec(put("memory.json", JSON.stringify(Object.assign({ name: name }, c))) + " && " + put("memory.txt", readable))
+      .catch(function () { chip.textContent = data.active + " ⚠ Drive"; });
+  }
+  async function download() {
+    if (!onDrive()) return;
+    try {
+      const list = await exec("rclone lsf --dirs-only 'gd:AIRA/my memory/'");
+      for (const line of list.split("\n")) {
+        const dir = folder(line.replace(/\/$/, "").trim());
+        if (!dir) continue;
+        const saved = JSON.parse(await exec("rclone cat 'gd:AIRA/my memory/" + dir + "/memory.json'"));
+        const name = saved.name;
+        delete saved.name;
+        if (name && (!data.chats[name] || (saved.updated || 0) > (data.chats[name].updated || 0))) data.chats[name] = saved;
+      }
+      save();
+      if (!send.disabled) { render(); reset(); }
+    } catch (e) { /* internet na ho to phone wali copy */ }
   }
 
   function render() {
@@ -92,8 +136,11 @@
     last = row;
     const c = chat();
     c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.innerText });
+    if (REMEMBER.test(user.textContent)) c.facts = (c.facts || []).concat(cut(user.textContent, 200)).slice(-30);
+    c.updated = Date.now();
     save();
-    compress(c);
+    const name = data.active;
+    compress(c).then(function () { upload(name); });
     if (++turns >= 8) reset();
   }).observe(send, { attributes: true, attributeFilter: ["disabled"] });
 
@@ -139,12 +186,17 @@
         if (name) {
           if (!Object.prototype.hasOwnProperty.call(data.chats, name)) data.chats[name] = blank();
           if (persona.value !== chat().persona) data.chats[name].persona = persona.value.trim();
-          return go(name);
+          chat().updated = data.chats[name].updated = Date.now();
+          go(name);
+          return upload(name);
         }
         chat().persona = persona.value.trim();
-        return go(data.active);
+        chat().updated = Date.now();
+        go(data.active);
+        return upload(data.active);
       }
       if (confirm("'" + data.active + "' chat hamesha ke liye hatayein?")) {
+        if (onDrive()) exec("rclone purge 'gd:AIRA/my memory/" + folder(data.active) + "'").catch(function () {});
         delete data.chats[data.active];
         if (!Object.keys(data.chats).length) data.chats.General = blank();
         go(Object.keys(data.chats)[0]);
@@ -153,6 +205,7 @@
     document.body.appendChild(back);
   }
   chip.onclick = open;
+  document.addEventListener("deviceready", download, false);
   label();
   render();
 
@@ -162,7 +215,8 @@
     show: function (visible) { chip.hidden = !visible; },
     // Gemma ke liye: chat badalne ke baad pehle sawal ke saath context
     prompt: function (value) {
-      if (!fresh) return value;
+      // Pakki yaad har baar; baaki context chat badalne ke baad ek baar
+      if (!fresh) return (chat().facts || []).length ? system() + "\n\nSawal: " + value : value;
       fresh = false;
       const past = recent().slice(-4).map(function (m) { return m.role + ": " + cut(m.content, 300); }).join("\n");
       const context = system() + (past ? "\nHaal ki baatein:\n" + past : "");
