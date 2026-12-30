@@ -72,7 +72,22 @@
   // ------------------------------------------------------------------
 
   function wantsImages(query) {
-    return /\b(image|images|photo|photos|pic|pics|picture|pictures|img|wallpaper|poster|screenshot|tasveer|photo\s*dikhao|image\s*dikhao|pic\s*dikhao)\b/i.test(query);
+    return /\b(image|images|photo|photos|pic|pics|picture|pictures|img|wallpaper|poster|screenshot|tasveer|photo\s*dikhao|image\s*dikhao|pic\s*dikhao|ki\s*photo|ki\s*image|ka\s*photo|ka\s*image)\b/i.test(query);
+  }
+
+  /**
+   * Clean query for image search:
+   * "image of modi" → "modi"
+   * "pm of india photo" → "pm of india"
+   * "doremon ki image" → "doremon"
+   */
+  function cleanImageQuery(query) {
+    let q = String(query || "").trim();
+    q = q.replace(/\b(show|find|search|get|give|dikhao|dikha|lao|do|please|pls)\b/gi, " ");
+    q = q.replace(/\b(image|images|photo|photos|pic|pics|picture|pictures|img|wallpaper|poster|screenshot|tasveer)s?\b/gi, " ");
+    q = q.replace(/\b(of|for|ki|ka|ke|the|a|an)\b/gi, " ");
+    q = q.replace(/\s+/g, " ").trim();
+    return q || String(query || "").trim();
   }
 
   // ------------------------------------------------------------------
@@ -84,21 +99,28 @@
   }
 
   // ------------------------------------------------------------------
-  // Build Bing search URL (supports most Google-style operators)
+  // Build search URLs
   // ------------------------------------------------------------------
 
   function buildBingUrl(query, type) {
-    // type: "web" | "images"
-    const base = type === "images"
-      ? "https://www.bing.com/images/search?q="
-      : "https://www.bing.com/search?format=rss&q=";
-
-    // Keep user dorks as-is; Bing understands many of them
+    // text search still uses Bing RSS (reliable for web results)
+    const base = "https://www.bing.com/search?format=rss&q=";
     return base + encodeURIComponent(query.trim());
   }
 
+  function buildDuckDuckGoImageUrl(query) {
+    // DuckDuckGo image search — cleaner results than Bing for people/characters
+    return "https://duckduckgo.com/?q=" + encodeURIComponent(query) +
+      "&iax=images&ia=images";
+  }
+
+  function buildDuckDuckGoHtmlUrl(query) {
+    // HTML version sometimes easier to parse
+    return "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(query);
+  }
+
   // ------------------------------------------------------------------
-  // Parse Bing RSS (text results)
+  // Parse Bing RSS (text results) — kept for web search
   // ------------------------------------------------------------------
 
   function parseBingRss(xml) {
@@ -134,53 +156,74 @@
   }
 
   // ------------------------------------------------------------------
-  // Parse Bing Images HTML (lightweight, no heavy selectors)
+  // Parse DuckDuckGo / general image HTML
+  // Looks for real image URLs (jpg/png/webp/gif) and common CDN patterns
   // ------------------------------------------------------------------
 
-  function parseBingImages(html) {
+  function parseImageHtml(html, queryHint) {
     const results = [];
-    // murl = media url, turl = thumbnail, t = title
-    const re = /murl&quot;:&quot;(https?:\/\/[^&"]+)&quot;[^}]*?turl&quot;:&quot;(https?:\/\/[^&"]+)&quot;[^}]*?t&quot;:&quot;([^&"]*)/gi;
-    let match;
     const seen = new Set();
+    const hint = (queryHint || "").toLowerCase();
 
-    while ((match = re.exec(html)) !== null && results.length < MAX_IMAGE_RESULTS) {
-      const full = match[1].replace(/\\u0026/g, "&").replace(/\\\//g, "/");
-      const thumb = match[2].replace(/\\u0026/g, "&").replace(/\\\//g, "/");
-      const title = cleanText(match[3].replace(/\\u0026/g, "&"));
-
-      if (!full || seen.has(full)) continue;
-      if (!safeURL(full)) continue;
-
-      seen.add(full);
+    function add(url, title) {
+      if (!url || seen.has(url)) return;
+      const u = safeURL(url);
+      if (!u) return;
+      // skip tiny icons / tracking pixels / data uris already filtered
+      if (/\.(svg)(\?|$)/i.test(url) && !/wallpaper|poster/i.test(title || "")) return;
+      if (/favicon|sprite|logo\.|icon[_-]|1x1|pixel/i.test(url)) return;
+      seen.add(url);
       results.push({
-        title: title || "Image",
-        url: full,
-        thumbnail: thumb,
-        snippet: title || "",
+        title: cleanText(title) || "Image",
+        url: url,
+        thumbnail: url,
+        snippet: cleanText(title) || "",
         type: "image"
       });
     }
 
-    // Fallback simpler pattern
-    if (results.length === 0) {
-      const simple = /https?:\/\/[^"'\s]+\.(?:jpg|jpeg|png|webp|gif)/gi;
+    // 1) Common JSON-like patterns used by DDG / Bing / others
+    const patterns = [
+      // "image":"https://..."
+      /"(?:image|url|src|thumbnail|thumbnailUrl|contentUrl)"\s*:\s*"(https?:\\\/\\\/[^"]+\.(?:jpg|jpeg|png|webp|gif)[^"]*)"/gi,
+      // plain https links ending with image extension
+      /(https?:\/\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp|gif)(?:\?[^\s"'<>]*)?)/gi,
+      // src="..."
+      /src=["'](https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp|gif)[^"']*)["']/gi,
+      // data-src
+      /data-src=["'](https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp|gif)[^"']*)["']/gi
+    ];
+
+    for (const re of patterns) {
       let m;
-      while ((m = simple.exec(html)) !== null && results.length < MAX_IMAGE_RESULTS) {
-        const u = m[0].split("&")[0];
-        if (seen.has(u) || !safeURL(u)) continue;
-        seen.add(u);
-        results.push({
-          title: "Image",
-          url: u,
-          thumbnail: u,
-          snippet: "",
-          type: "image"
-        });
+      while ((m = re.exec(html)) !== null && results.length < MAX_IMAGE_RESULTS * 3) {
+        let url = m[1] || m[0];
+        url = url.replace(/\\u0026/g, "&")
+                 .replace(/\\\//g, "/")
+                 .replace(/\\+/g, "")
+                 .replace(/&amp;/g, "&")
+                 .split("&amp;")[0];
+        // strip size params that sometimes break
+        add(url, "");
       }
+      if (results.length >= MAX_IMAGE_RESULTS) break;
     }
 
-    return results;
+    // Prefer results whose URL path vaguely matches the query (reduces junk)
+    if (hint && results.length > MAX_IMAGE_RESULTS) {
+      const scored = results.map(r => {
+        const path = (r.url || "").toLowerCase();
+        let score = 0;
+        hint.split(/\s+/).forEach(w => {
+          if (w.length > 2 && path.indexOf(w) !== -1) score += 2;
+        });
+        return { r, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, MAX_IMAGE_RESULTS).map(s => s.r);
+    }
+
+    return results.slice(0, MAX_IMAGE_RESULTS);
   }
 
   // ------------------------------------------------------------------
@@ -223,32 +266,51 @@
     const wantImg = options.images === true || wantsImages(query);
     const results = [];
     const images = [];
+    const imgQuery = wantImg ? cleanImageQuery(query) : query;
 
-    // 1. Text / web search (always)
-    try {
-      const searchUrl = buildBingUrl(query, "web");
-      const response = await fetchPage(searchUrl, "search");
+    // 1. Text / web search (skip heavy text search if user only wants images)
+    if (!wantImg || options.forceText) {
+      try {
+        const searchUrl = buildBingUrl(query, "web");
+        const response = await fetchPage(searchUrl, "search");
 
-      if (response.status === 200 && response.body) {
-        const parsed = parseBingRss(response.body);
-        results.push(...parsed);
+        if (response.status === 200 && response.body) {
+          const parsed = parseBingRss(response.body);
+          results.push(...parsed);
+        }
+      } catch (e) {
+        console.warn("[AiraResearch] text search failed:", e.message);
       }
-    } catch (e) {
-      // continue — maybe images still work
-      console.warn("[AiraResearch] text search failed:", e.message);
     }
 
-    // 2. Image search if requested
+    // 2. Image search — DuckDuckGo primary (Bing was returning junk)
     if (wantImg) {
+      // Try DuckDuckGo images first
       try {
-        const imgUrl = buildBingUrl(query, "images");
-        const response = await fetchPage(imgUrl, "search");
+        const ddgUrl = buildDuckDuckGoImageUrl(imgQuery);
+        const response = await fetchPage(ddgUrl, "search");
         if (response.status === 200 && (response.html || response.body)) {
-          const parsed = parseBingImages(response.html || response.body);
+          const parsed = parseImageHtml(response.html || response.body, imgQuery);
           images.push(...parsed);
         }
       } catch (e) {
-        console.warn("[AiraResearch] image search failed:", e.message);
+        console.warn("[AiraResearch] DDG image search failed:", e.message);
+      }
+
+      // Fallback: DuckDuckGo HTML version
+      if (images.length < 2) {
+        try {
+          const htmlUrl = buildDuckDuckGoHtmlUrl(imgQuery + " images");
+          const response = await fetchPage(htmlUrl, "search");
+          if (response.status === 200 && (response.html || response.body)) {
+            const parsed = parseImageHtml(response.html || response.body, imgQuery);
+            parsed.forEach(p => {
+              if (!images.some(i => i.url === p.url)) images.push(p);
+            });
+          }
+        } catch (e) {
+          console.warn("[AiraResearch] DDG html image fallback failed:", e.message);
+        }
       }
     }
 
@@ -272,7 +334,7 @@
     }
 
     return {
-      query,
+      query: wantImg ? imgQuery : query,
       results,
       images,
       advanced: isAdvancedQuery(query),
