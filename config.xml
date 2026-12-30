@@ -4,6 +4,7 @@
     <description>AIRA local-first assistant</description>
     <author email="developer@aira.local">AIRA</author>
     <content src="index.html" />
+    <icon src="aira-logo.png" />
     <access origin="*" />
     <allow-navigation href="*" />
     <preference name="AndroidXEnabled" value="true" />
