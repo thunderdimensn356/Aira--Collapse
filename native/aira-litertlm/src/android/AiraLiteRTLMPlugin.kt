@@ -72,6 +72,23 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
                 return true
             }
 
+            "reset" -> {
+                // Chat badalne par nayi conversation, model dobara load nahi hota
+                executor.execute {
+                    try {
+                        val activeEngine = engine
+                        if (activeEngine != null && !generating) {
+                            conversation?.close()
+                            conversation = createConversation(activeEngine)
+                        }
+                        callbackContext.success()
+                    } catch (e: Exception) {
+                        callbackContext.error(e.message ?: "Reset failed.")
+                    }
+                }
+                return true
+            }
+
             "cancelGeneration" -> {
                 cancelGeneration(callbackContext)
                 return true

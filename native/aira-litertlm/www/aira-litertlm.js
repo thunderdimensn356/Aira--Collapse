@@ -35,6 +35,10 @@ var AiraLiteRTLM = {
         );
     },
 
+    reset: function (success, error) {
+        cordova.exec(success, error, 'AiraLiteRTLM', 'reset', []);
+    },
+
     cancelGeneration: function (success, error) {
         cordova.exec(
             success,

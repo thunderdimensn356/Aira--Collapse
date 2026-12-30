@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plugin
+    xmlns="http://apache.org/cordova/ns/plugins/1.0"
+    id="com.aira.litertlm"
+    version="1.0.0">
+
+    <name>AIRALiteRTLM</name>
+
+    <description>
+        Native LiteRT-LM integration for AIRA.
+    </description>
+
+    <js-module
+        src="www/aira-litertlm.js"
+        name="AiraLiteRTLM">
+
+        <clobbers target="AiraLiteRTLM" />
+    </js-module>
+
+    <platform name="android">
+
+        <config-file
+            target="res/xml/config.xml"
+            parent="/*">
+
+            <feature name="AiraLiteRTLM">
+                <param
+                    name="android-package"
+                    value="com.aira.litertlm.AiraLiteRTLMPlugin" />
+            </feature>
+
+        </config-file>
+
+        <source-file
+            src="src/android/AiraLiteRTLMPlugin.kt"
+            target-dir="java/com/aira/litertlm" />
+
+        <framework src="com.google.ai.edge.litertlm:litertlm-android:0.16.1" />
+
+    </platform>
+</plugin>

@@ -44,3 +44,6 @@
 .lk-pad button { width: 72px; height: 72px; border: 0; border-radius: 50%; background: #1b1e26; color: #fff; font-size: 24px; }
 .lk-pad button:active { background: #2f4bff; }
 .lk-skip { border: 0; background: none; color: #9aa0ad; padding: 10px; }
+.ace-chip { margin-left: auto; max-width: 45%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 12px; border: 1px solid #e2e4ea; border-radius: 12px; background: #fff; color: #14161a; font-size: 13px; }
+.ace-chip[hidden] { display: none; }
+textarea.ws-search { font-family: inherit; }

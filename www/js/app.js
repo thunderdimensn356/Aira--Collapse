@@ -45,6 +45,7 @@
       window.AiraSettings.open();
       return;
     }
+    if (window.AiraAce) window.AiraAce.show(view === "Home");
     if (window.AiraWorkspace) window.AiraWorkspace.toggle(view === "Workspace");
     if (view === "Workspace") {
       chatPanel.style.display = "none";
