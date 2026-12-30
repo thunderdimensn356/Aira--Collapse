@@ -513,6 +513,8 @@
             "\n\nSirf isi jankari se jawab do. Sawal: " + value;
         }
 
+        let fullResearch = null;
+
         if (
           !aboutPlugin &&
           window.AiraResearch &&
@@ -522,9 +524,20 @@
           if (status) status.textContent = "AIRA · SEARCHING WEB";
           if (activity) activity.setStage("searching", value);
 
-          const research = await window.AiraResearch.research(value);
+          // Advanced research (dorks + images + optional deep page open)
+          const research = await window.AiraResearch.research(value, {
+            images: window.AiraResearch.wantsImages(value),
+            deep: /deep|detail|full|open page|read page/i.test(value)
+          });
+          fullResearch = research;
           researchResults = research.results || [];
-          if (activity) activity.setStage("received", researchResults.length + " results");
+          const imgCount = (research.images || []).length;
+          if (activity) {
+            activity.setStage("received",
+              researchResults.length + " results" +
+              (imgCount ? (", " + imgCount + " images") : "")
+            );
+          }
 
           if (!window.AiraResponseComposer) {
             throw new Error("AIRA Response Composer is unavailable.");
@@ -540,7 +553,7 @@
         }
 
         const response = addAIMessage();
-        if (activity && researchResults.length) {
+        if (activity && (researchResults.length || (fullResearch && fullResearch.images && fullResearch.images.length))) {
           activity.setStage("generating", "Gemma 3 1B");
         }
         const generationStatus = await generateResponse(
@@ -550,12 +563,13 @@
           activity
         );
 
-        if (
-          generationStatus === "completed" &&
-          researchResults.length &&
-          window.AiraFormatter
-        ) {
-          window.AiraFormatter.renderSources(response, researchResults);
+        if (generationStatus === "completed" && window.AiraFormatter) {
+          if (researchResults.length) {
+            window.AiraFormatter.renderSources(response, researchResults);
+          }
+          if (fullResearch && fullResearch.images && fullResearch.images.length && window.AiraFormatter.renderImages) {
+            window.AiraFormatter.renderImages(response, fullResearch.images);
+          }
         }
 
       } catch (error) {

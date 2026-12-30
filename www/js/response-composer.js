@@ -1,7 +1,7 @@
 (function (global) {
   "use strict";
 
-  const VERSION = "1.0.0";
+  const VERSION = "2.0.0";
 
   function getDate(result) {
     return result.publishedAt ||
@@ -12,8 +12,13 @@
   }
 
   function buildPrompt(query, research) {
+    // Prefer the advanced engine's own prompt builder when available
+    if (global.AiraResearch && typeof global.AiraResearch.buildPrompt === "function") {
+      return global.AiraResearch.buildPrompt(query, research);
+    }
+
     const results = Array.isArray(research && research.results)
-      ? research.results.slice(0, 3)
+      ? research.results.slice(0, 6)
       : [];
 
     const evidence = results.map((result, index) => {
@@ -26,6 +31,7 @@
       return [
         "[" + (index + 1) + "] " + title,
         date ? "Published date: " + date : "",
+        "URL: " + (result.url || ""),
         "Information: " + description
       ].filter(Boolean).join("\n");
     }).join("\n\n");
@@ -51,7 +57,7 @@
     ].join("\n");
   }
 
-  function render(target, explanation, results) {
+  function render(target, explanation, research) {
     const formatter = global.AiraFormatter;
 
     if (!formatter || !target) {
@@ -61,8 +67,15 @@
 
     formatter.renderMarkdown(target, String(explanation || ""));
 
+    const results = (research && research.results) || research || [];
+    const images = (research && research.images) || [];
+
     if (Array.isArray(results) && results.length) {
       formatter.renderSources(target, results);
+    }
+
+    if (Array.isArray(images) && images.length && formatter.renderImages) {
+      formatter.renderImages(target, images);
     }
 
     return true;

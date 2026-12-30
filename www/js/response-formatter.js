@@ -274,12 +274,99 @@
     }
   }
 
+  /**
+   * Render image results in the chat (with real links).
+   * Tries to load a small thumbnail; falls back to link if image fails.
+   */
+  function renderImages(responseTarget, images) {
+    if (!Array.isArray(images) || !images.length) return;
+
+    const row = responseTarget.closest(".ai-message");
+    if (!row) return;
+
+    const section = document.createElement("section");
+    section.className = "aira-images";
+    section.style.marginTop = "12px";
+    section.style.fontSize = "12px";
+
+    const heading = document.createElement("strong");
+    heading.textContent = "IMAGES";
+    heading.style.display = "block";
+    heading.style.marginBottom = "8px";
+    section.appendChild(heading);
+
+    const grid = document.createElement("div");
+    grid.style.display = "flex";
+    grid.style.flexWrap = "wrap";
+    grid.style.gap = "8px";
+
+    images.slice(0, 4).forEach((img, index) => {
+      const url = safeURL(img.url || img.thumbnail);
+      if (!url) return;
+
+      const card = document.createElement("div");
+      card.style.width = "120px";
+      card.style.flex = "0 0 120px";
+      card.style.border = "1px solid #ddd";
+      card.style.borderRadius = "6px";
+      card.style.overflow = "hidden";
+      card.style.background = "#fafafa";
+
+      const link = document.createElement("a");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.style.display = "block";
+      link.style.textDecoration = "none";
+      link.style.color = "#333";
+
+      const thumb = document.createElement("img");
+      thumb.alt = String(img.title || "Image " + (index + 1));
+      thumb.style.width = "100%";
+      thumb.style.height = "90px";
+      thumb.style.objectFit = "cover";
+      thumb.style.display = "block";
+      thumb.style.background = "#eee";
+      // Prefer thumbnail if present, otherwise full URL
+      thumb.src = (img.thumbnail && safeURL(img.thumbnail)) ? img.thumbnail : url.href;
+      thumb.onerror = function () {
+        this.style.display = "none";
+        const fallback = document.createElement("div");
+        fallback.textContent = "🔗 Open";
+        fallback.style.padding = "30px 8px";
+        fallback.style.textAlign = "center";
+        fallback.style.color = "#666";
+        fallback.style.fontSize = "11px";
+        this.parentNode.insertBefore(fallback, this);
+      };
+
+      const caption = document.createElement("div");
+      caption.textContent = String(img.title || url.hostname).slice(0, 40);
+      caption.style.padding = "4px 6px";
+      caption.style.fontSize = "10px";
+      caption.style.lineHeight = "1.3";
+      caption.style.overflow = "hidden";
+      caption.style.textOverflow = "ellipsis";
+      caption.style.whiteSpace = "nowrap";
+
+      link.append(thumb, caption);
+      card.appendChild(link);
+      grid.appendChild(card);
+    });
+
+    if (grid.children.length) {
+      section.appendChild(grid);
+      row.appendChild(section);
+    }
+  }
+
   const api = {
-    version: VERSION,
+    version: "2.0.0",
     createStream,
     createActivity,
     renderMarkdown,
-    renderSources
+    renderSources,
+    renderImages
   };
 
   global.AiraFormatter = api;
