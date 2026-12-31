@@ -488,6 +488,12 @@
         return true;
       }
 
+      // Sirf naam likha: photo ke baad photo, warna photo aur links dono
+      if (!web.requiresWeb(value) && web.isBareName(value)) {
+        if (lastResearch && lastResearch.images.length) value += " ki photo dikhao";
+        else if (await web.knownName(value)) value += " ki photo aur links dikhao";
+      }
+
       if (!web.requiresWeb(value) || /plugin/i.test(value)) return false;
 
       say("SEARCHING WEB");
@@ -671,7 +677,8 @@
 
         let modelPrompt = window.AiraAce ? window.AiraAce.prompt(value) : value;
         // Chhote model ko sirf is sawal ka andaaz batao
-        modelPrompt = "[Answer style, do not mention it: " + window.AiraStyle.pick(value).hint + "]\n" + modelPrompt;
+        const style = window.AiraStyle.pick(value);
+        if (style.name !== "direct") modelPrompt = "[Answer style, do not mention it: " + style.hint + "]\n" + modelPrompt;
 
         const aboutPlugin = /plugin/i.test(value) && window.AiraShell;
         if (aboutPlugin) {
@@ -689,6 +696,22 @@
           activity
         );
         if (generationStatus === "completed") {
+          const plain = function (t) { return String(t).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim(); };
+          const said = String(response.airaSource || response.innerText).replace(/^\s*(assistant|aira)\s*:\s*/i, "").trim();
+          if (plain(value).length > 3 && plain(said).indexOf(plain(value)) === 0 && said.length < value.length + 60) {
+            const again = addTyping();
+            response.closest(".ai-message").remove();
+            if (window.AiraResearch && window.AiraResearch.requiresWeb(said)) {
+              try { await webCommands(said, again); } catch (e) { again.remove(); await typeText(addAIMessage(), String(e.message || e)); }
+            } else {
+              // Purani chat ke bina seedha dobara poochho
+              const retry = addAIMessage();
+              await generateResponse("Reply to this message yourself. Do not repeat it.\n" + value, retry, again, null);
+            }
+            busy = false;
+            send.disabled = false;
+            return;
+          }
           lastAnswer = response.airaSource || response.innerText;
           lastResearch = null;
         }

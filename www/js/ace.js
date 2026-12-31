@@ -225,7 +225,7 @@
       if (!fresh) return value;
       fresh = false;
       const past = recent().slice(-4).map(function (m) { return m.role + ": " + cut(m.content, 300); }).join("\n");
-      return system() + (past ? "\nHaal ki baatein:\n" + past : "") + "\n\nUser: " + value;
+      return system() + (past ? "\nHaal ki baatein:\n" + past : "") + "\n\nAb neeche wale message ka jawab khud do. Use dohrao mat, chat aage mat likho.\n" + value;
     }
   };
 })();

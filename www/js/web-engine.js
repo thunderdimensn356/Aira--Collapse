@@ -276,7 +276,7 @@
     return w.slice(i + 1) === v.slice(i + 1) || w.slice(i) === v.slice(i + 1) || w.slice(i + 1) === v.slice(i);
   }
 
-  const FILLER = /\b(please|pls|plz|search|web|internet|online|google|bing|karo|kar|do|dedo|dikhao|dikha|dikhado|show|find|me|mujhe|hamko|batao|bhejo|chahiye|chaiye|par|pe|se|the|of|ki|ka|ke|ek|kuch|links?|images?|photos?|pics?|pictures?|wallpapers?|tasveer|wale|jo|to|ek|dena|dedijiye|dork\w*|aira|de|sake|wali|wala|hd|real)\b|फोटो|तस्वीर|दिखाओ/gi;
+  const FILLER = /\b(please|pls|plz|search|web|internet|online|google|bing|karo|kar|do|dedo|dikhao|dikha|dikhado|show|find|me|mujhe|hamko|batao|bhejo|chahiye|chaiye|par|pe|se|the|of|ki|ka|ke|ek|kuch|links?|images?|photos?|pics?|pictures?|wallpapers?|tasveer|aur|wale|jo|to|ek|dena|dedijiye|dork\w*|aira|de|sake|wali|wala|hd|real)\b|फोटो|तस्वीर|दिखाओ/gi;
 
   function toQuery(text) {
     text = fix(text);
@@ -317,6 +317,23 @@
       const data = JSON.parse((await get("https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=1&srinfo=suggestion&srsearch=" + enc(q))).body);
       return (data.query.searchinfo && data.query.searchinfo.suggestion) || "";
     } catch (e) { return ""; }
+  }
+
+  const NOT_NAME = /\b(ok|okay|okk|haan|han|ha|nahi|no|yes|hi|hello|hey|thanks|thank|bye|good|nice|accha|acha|achha|theek|thik|sahi|help|stop|ruko|torch|flashlight|on|off|open|close|band|chalu|kholo|call|volume|wifi|bluetooth|plugin|git|api|test|memory|yaad|kya|kyun|kaise|kaun|what|why|how|who|aur|more|continue|phir|karo|kar|do|hai|ho)\b/i;
+
+  // "Meloni" jaisa sirf naam?
+  function isBareName(q) {
+    const t = String(q).trim();
+    return t.length >= 4 && t.length <= 40 && t.split(/\s+/).length <= 3 && /^[\p{L}\p{M}\p{N} .'-]+$/u.test(t) && !NOT_NAME.test(t);
+  }
+
+  // Wikipedia par isi naam ki cheez hai?
+  async function knownName(q) {
+    try {
+      const data = JSON.parse((await get("https://en.wikipedia.org/w/api.php?action=opensearch&format=json&limit=5&search=" + enc(q))).body);
+      const word = q.trim().toLowerCase();
+      return data[1].some(function (title) { return title.toLowerCase().split(/[^\p{L}\p{N}]+/u).indexOf(word.split(/\s+/).pop()) !== -1; });
+    } catch (e) { return false; }
   }
 
   // ---------------- research ----------------
@@ -381,7 +398,7 @@
 
   global.AiraResearch = {
     research: research, buildPrompt: buildPrompt, requiresWeb: requiresWeb, wantsImages: wantsImages,
-    wantsLinks: wantsLinks, imageCount: imageCount, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
+    wantsLinks: wantsLinks, isBareName: isBareName, knownName: knownName, imageCount: imageCount, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
     selfTest: selfTest, webUrl: webUrl, native: native
   };
 })(window);
