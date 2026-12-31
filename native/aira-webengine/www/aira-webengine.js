@@ -1,45 +1,16 @@
+function call(action, args) {
+    return function (success, error) {
+        cordova.exec(success, error, "AiraWeb", action, args);
+    };
+}
+
 var AiraWeb = {
-
-    /**
-     * Fetch a page or search result.
-     * @param {string} url
-     * @param {function} success
-     * @param {function} error
-     * @param {string} [mode="search"]  "search" | "page"
-     */
-    fetchPage: function (url, success, error, mode) {
-        if (typeof url !== "string" || !url.trim()) {
-            if (error) error("A valid URL is required.");
-            return;
-        }
-        cordova.exec(
-            success,
-            error,
-            "AiraWeb",
-            "fetchPage",
-            [url.trim(), (mode || "search")]
-        );
-    },
-
-    /**
-     * Fetch a public image and return base64 + data URL.
-     * @param {string} url
-     * @param {function} success  receives {url, contentType, size, base64, dataUrl}
-     * @param {function} error
-     */
-    fetchImage: function (url, success, error) {
-        if (typeof url !== "string" || !url.trim()) {
-            if (error) error("A valid image URL is required.");
-            return;
-        }
-        cordova.exec(
-            success,
-            error,
-            "AiraWeb",
-            "fetchImage",
-            [url.trim()]
-        );
-    }
+    fetchPage: function (url, success, error) { call("fetchPage", [url])(success, error); },
+    fetchImage: function (url, success, error) { call("fetchImage", [url])(success, error); },
+    openUrl: function (url, success, error) { call("openUrl", [url])(success, error); },
+    saveFile: function (name, base64, mime, success, error) { call("saveFile", [name, base64, mime])(success, error); },
+    openFile: function (uri, mime, success, error) { call("openFile", [uri, mime])(success, error); },
+    shareFile: function (uri, mime, success, error) { call("shareFile", [uri, mime])(success, error); }
 };
 
 module.exports = AiraWeb;

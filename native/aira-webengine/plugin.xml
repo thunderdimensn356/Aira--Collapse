@@ -2,7 +2,7 @@
 <plugin
     xmlns="http://apache.org/cordova/ns/plugins/1.0"
     id="com.aira.webengine"
-    version="1.0.0">
+    version="1.1.0">
 
     <name>AIRAWebEngine</name>
 

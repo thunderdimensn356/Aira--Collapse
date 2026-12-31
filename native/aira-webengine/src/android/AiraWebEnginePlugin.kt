@@ -1,14 +1,18 @@
 package com.aira.webengine
 
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import org.apache.cordova.CallbackContext
 import org.apache.cordova.CordovaPlugin
-
 import org.json.JSONArray
 import org.json.JSONObject
-
-import android.util.Base64
-
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URI
@@ -17,338 +21,156 @@ import java.nio.charset.Charset
 import java.util.concurrent.Executors
 
 /**
- * AIRA Web Engine v2 — advanced but still locked-down.
- *
- * Actions:
- *   fetchPage   — search / page HTML or RSS (text). mode = "search" | "page"
- *   fetchImage  — small public image as base64 (for chat display)
- *
- * Safety:
- *   - HTTPS only
- *   - No private / loopback / link-local IPs (SSRF protection)
- *   - No credentials in URL
- *   - Size limits
- *   - Search hosts whitelisted
- *   - General pages allowed only with tighter limits
+ * AIRA Web Engine v3.
+ * fetchPage, fetchImage  : public HTTPS only, private networks blocked
+ * openUrl                : link phone ke browser mein
+ * saveFile               : Downloads/AIRA mein file
+ * openFile, shareFile    : bani hui file kholo / bhejo
  */
 class AiraWebEnginePlugin : CordovaPlugin() {
 
     companion object {
-        private const val MAX_SEARCH_BYTES = 2 * 1024 * 1024   // 2 MB
-        private const val MAX_PAGE_BYTES   = 512 * 1024         // 512 KB general page
-        private const val MAX_IMAGE_BYTES  = 400 * 1024         // 400 KB image
-        private const val MAX_REDIRECTS    = 5
-        private const val CONNECT_TIMEOUT = 15000
-        private const val READ_TIMEOUT    = 20000
-
-        // Hosts that may be used freely for search / image search
-        private val SEARCH_HOSTS = setOf(
-            "www.bing.com",
-            "bing.com",
-            "duckduckgo.com",
-            "html.duckduckgo.com",
-            "lite.duckduckgo.com",
-            "api.duckduckgo.com",
-            "search.brave.com",
-            "www.google.com",
-            "google.com"
-        )
-
-        private val IMAGE_MIME = setOf(
-            "image/jpeg", "image/jpg", "image/png",
-            "image/gif", "image/webp", "image/svg+xml"
-        )
+        private const val MAX_PAGE_BYTES = 3 * 1024 * 1024
+        private const val MAX_IMAGE_BYTES = 3 * 1024 * 1024
+        private const val MAX_REDIRECTS = 5
+        private const val TIMEOUT = 12000
+        private const val USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     }
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newFixedThreadPool(4)
 
-    override fun execute(
-        action: String,
-        args: JSONArray,
-        callbackContext: CallbackContext
-    ): Boolean {
-
-        when (action) {
-
-            "fetchPage" -> {
-                val url = args.optString(0, "").trim()
-                val mode = args.optString(1, "search").trim().lowercase() // "search" | "page"
-
-                if (url.isEmpty()) {
-                    callbackContext.error("URL cannot be empty.")
-                    return true
+    override fun execute(action: String, args: JSONArray, callbackContext: CallbackContext): Boolean {
+        if (action !in setOf("fetchPage", "fetchImage", "openUrl", "saveFile", "openFile", "shareFile")) return false
+        executor.execute {
+            try {
+                when (action) {
+                    "fetchPage" -> callbackContext.success(fetchPage(args.getString(0)))
+                    "fetchImage" -> callbackContext.success(fetchImage(args.getString(0)))
+                    "openUrl" -> { openUrl(args.getString(0)); callbackContext.success() }
+                    "saveFile" -> callbackContext.success(saveFile(args.getString(0), args.getString(1), args.getString(2)))
+                    else -> { useFile(action == "shareFile", args.getString(0), args.getString(1)); callbackContext.success() }
                 }
-
-                executor.execute {
-                    try {
-                        val result = fetchPage(url, mode)
-                        callbackContext.success(result)
-                    } catch (e: Exception) {
-                        callbackContext.error(e.message ?: "Web request failed.")
-                    }
-                }
-                return true
-            }
-
-            "fetchImage" -> {
-                val url = args.optString(0, "").trim()
-                if (url.isEmpty()) {
-                    callbackContext.error("Image URL cannot be empty.")
-                    return true
-                }
-
-                executor.execute {
-                    try {
-                        val result = fetchImage(url)
-                        callbackContext.success(result)
-                    } catch (e: Exception) {
-                        callbackContext.error(e.message ?: "Image fetch failed.")
-                    }
-                }
-                return true
+            } catch (e: Exception) {
+                callbackContext.error(e.message ?: e.javaClass.simpleName)
             }
         }
-
-        return false
+        return true
     }
 
-    // ------------------------------------------------------------------
-    // URL validation
-    // ------------------------------------------------------------------
-
-    private fun validateUrl(value: String, mode: String): URL {
-        val uri = URI(value).normalize()
-
-        if (!uri.isAbsolute || !uri.scheme.equals("https", ignoreCase = true)) {
-            throw Exception("Only absolute HTTPS URLs are supported.")
-        }
-
-        if (uri.userInfo != null) {
-            throw Exception("URLs containing credentials are blocked.")
-        }
-
-        val host = uri.host?.lowercase()
-            ?: throw Exception("Invalid URL hostname.")
-
-        if (uri.port != -1 && uri.port != 443) {
-            throw Exception("Non-standard HTTPS ports are blocked.")
-        }
-
-        // Search mode is restricted to known search engines
-        if (mode == "search") {
-            val allowed = SEARCH_HOSTS.any { host == it || host.endsWith(".$it") }
-            if (!allowed) {
-                throw Exception("Search is limited to Bing, DuckDuckGo, Brave and Google.")
-            }
-        }
-
-        // Resolve and block private networks (SSRF protection)
-        val addresses = try {
-            InetAddress.getAllByName(host)
-        } catch (e: Exception) {
-            throw Exception("Hostname could not be resolved.")
-        }
-
-        if (addresses.isEmpty()) {
-            throw Exception("Hostname could not be resolved.")
-        }
-
-        for (address in addresses) {
-            if (
-                address.isAnyLocalAddress ||
-                address.isLoopbackAddress ||
-                address.isLinkLocalAddress ||
-                address.isSiteLocalAddress ||
-                address.isMulticastAddress
-            ) {
+    private fun validateUrl(value: String): URL {
+        val url = URL(value)
+        if (!url.protocol.equals("https", true)) throw Exception("Only HTTPS URLs are supported.")
+        if (url.userInfo != null) throw Exception("URLs containing credentials are blocked.")
+        if (url.port != -1 && url.port != 443) throw Exception("Non-standard ports are blocked.")
+        for (a in InetAddress.getAllByName(url.host)) {
+            val b = a.address
+            val uniqueLocal = b.size == 16 && (b[0].toInt() and 0xfe) == 0xfc
+            if (a.isAnyLocalAddress || a.isLoopbackAddress || a.isLinkLocalAddress ||
+                a.isSiteLocalAddress || a.isMulticastAddress || uniqueLocal) {
                 throw Exception("Private network destinations are blocked.")
             }
         }
-
-        return uri.toURL()
+        // Spaces jaisi cheezein encode karo
+        return URL(URI(value.replace(" ", "%20").replace("|", "%7C")).toASCIIString())
     }
 
-    // ------------------------------------------------------------------
-    // fetchPage (search or general page)
-    // ------------------------------------------------------------------
+    private class Reply(val url: String, val status: Int, val type: String, val bytes: ByteArray, val cut: Boolean)
 
-    private fun fetchPage(originalUrl: String, mode: String): JSONObject {
-        var currentUrl = originalUrl
-        var redirectCount = 0
-        val maxBytes = if (mode == "page") MAX_PAGE_BYTES else MAX_SEARCH_BYTES
-
-        while (true) {
-            val url = validateUrl(currentUrl, mode)
-            val connection = url.openConnection() as HttpURLConnection
-
+    private fun request(start: String, accept: String, limit: Int): Reply {
+        var current = start
+        for (hop in 0..MAX_REDIRECTS) {
+            val url = validateUrl(current)
+            val c = url.openConnection() as HttpURLConnection
             try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = CONNECT_TIMEOUT
-                connection.readTimeout = READ_TIMEOUT
-                connection.instanceFollowRedirects = false
-                connection.useCaches = false
-
-                connection.setRequestProperty(
-                    "User-Agent",
-                    "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AIRA-WebEngine/2.0"
-                )
-                connection.setRequestProperty(
-                    "Accept",
-                    "text/html,application/xhtml+xml,application/rss+xml,application/xml,text/xml,application/json;q=0.9,*/*;q=0.8"
-                )
-                connection.setRequestProperty("Accept-Language", "en-US,en;q=0.9")
-
-                val status = connection.responseCode
-
+                c.connectTimeout = TIMEOUT
+                c.readTimeout = TIMEOUT
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", USER_AGENT)
+                c.setRequestProperty("Accept", accept)
+                c.setRequestProperty("Accept-Language", "en-US,en;q=0.9,hi;q=0.8")
+                val status = c.responseCode
                 if (status in listOf(301, 302, 303, 307, 308)) {
-                    val location = connection.getHeaderField("Location")
-                    if (location.isNullOrBlank()) {
-                        throw Exception("Redirect location is missing.")
-                    }
-                    if (redirectCount >= MAX_REDIRECTS) {
-                        throw Exception("Too many redirects.")
-                    }
-                    currentUrl = URL(url, location).toString()
-                    redirectCount++
+                    val next = c.getHeaderField("Location") ?: throw Exception("Redirect location missing.")
+                    current = URL(url, next).toString().replaceFirst("http://", "https://")
                     continue
                 }
-
-                val contentType = connection.contentType ?: "unknown"
-                val isHtml = contentType.contains("text/html", true) ||
-                        contentType.contains("application/xhtml+xml", true)
-                val isXml = contentType.contains("xml", true) ||
-                        contentType.contains("rss", true) ||
-                        contentType.contains("atom", true)
-
-                val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val bytes = ByteArrayOutputStream()
-
-                if (stream != null) {
-                    stream.use { input ->
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count == -1) break
-                            total += count
-                            if (total > maxBytes) {
-                                throw Exception("Response exceeds size limit (${maxBytes / 1024} KB).")
-                            }
-                            bytes.write(buffer, 0, count)
-                        }
-                    }
-                }
-
-                val charset = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE)
-                    .find(contentType)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.trim()
-                    ?.trim('"')
-                    ?.let {
-                        try { Charset.forName(it) } catch (_: Exception) { Charsets.UTF_8 }
-                    } ?: Charsets.UTF_8
-
-                val body = String(bytes.toByteArray(), charset)
-                val html = if (isHtml) body else ""
-
-                return JSONObject().apply {
-                    put("requestedUrl", originalUrl)
-                    put("finalUrl", url.toString())
-                    put("status", status)
-                    put("contentType", contentType)
-                    put("isHtml", isHtml)
-                    put("isXml", isXml)
-                    put("html", html)
-                    put("body", body)
-                    put("responseBytes", bytes.size())
-                    put("redirects", redirectCount)
-                    put("mode", mode)
-                }
-
-            } finally {
-                connection.disconnect()
-            }
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // fetchImage — returns base64 for safe display in chat
-    // ------------------------------------------------------------------
-
-    private fun fetchImage(originalUrl: String): JSONObject {
-        var currentUrl = originalUrl
-        var redirectCount = 0
-
-        while (true) {
-            // Images can come from any public HTTPS host (still SSRF-protected)
-            val url = validateUrl(currentUrl, "page")
-            val connection = url.openConnection() as HttpURLConnection
-
-            try {
-                connection.requestMethod = "GET"
-                connection.connectTimeout = CONNECT_TIMEOUT
-                connection.readTimeout = READ_TIMEOUT
-                connection.instanceFollowRedirects = false
-                connection.useCaches = false
-
-                connection.setRequestProperty(
-                    "User-Agent",
-                    "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 AIRA-WebEngine/2.0"
-                )
-                connection.setRequestProperty("Accept", "image/*,*/*;q=0.8")
-
-                val status = connection.responseCode
-
-                if (status in listOf(301, 302, 303, 307, 308)) {
-                    val location = connection.getHeaderField("Location")
-                    if (location.isNullOrBlank()) throw Exception("Redirect location missing.")
-                    if (redirectCount >= MAX_REDIRECTS) throw Exception("Too many redirects.")
-                    currentUrl = URL(url, location).toString()
-                    redirectCount++
-                    continue
-                }
-
-                if (status !in 200..299) {
-                    throw Exception("Image request failed. HTTP $status")
-                }
-
-                val contentType = (connection.contentType ?: "").lowercase().split(";")[0].trim()
-                if (!IMAGE_MIME.any { contentType.startsWith(it) }) {
-                    throw Exception("URL is not a supported image type ($contentType).")
-                }
-
-                val stream = connection.inputStream
-                val bytes = ByteArrayOutputStream()
-
-                stream.use { input ->
+                val out = ByteArrayOutputStream()
+                var cut = false
+                (if (status >= 400) c.errorStream else c.inputStream)?.use { input ->
                     val buffer = ByteArray(8192)
-                    var total = 0
                     while (true) {
-                        val count = input.read(buffer)
-                        if (count == -1) break
-                        total += count
-                        if (total > MAX_IMAGE_BYTES) {
-                            throw Exception("Image exceeds ${MAX_IMAGE_BYTES / 1024} KB limit.")
-                        }
-                        bytes.write(buffer, 0, count)
+                        val n = input.read(buffer)
+                        if (n == -1) break
+                        if (out.size() + n > limit) { cut = true; break }
+                        out.write(buffer, 0, n)
                     }
                 }
-
-                val raw = bytes.toByteArray()
-                val b64 = Base64.encodeToString(raw, Base64.NO_WRAP)
-
-                return JSONObject().apply {
-                    put("url", url.toString())
-                    put("contentType", contentType)
-                    put("size", raw.size)
-                    put("base64", b64)
-                    put("dataUrl", "data:$contentType;base64,$b64")
-                }
-
+                return Reply(url.toString(), status, c.contentType ?: "", out.toByteArray(), cut)
             } finally {
-                connection.disconnect()
+                c.disconnect()
             }
         }
+        throw Exception("Too many redirects.")
+    }
+
+    private fun fetchPage(address: String): JSONObject {
+        val r = request(address, "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,*/*;q=0.8", MAX_PAGE_BYTES)
+        val name = Regex("charset=\"?([\\w-]+)", RegexOption.IGNORE_CASE).find(r.type)?.groupValues?.get(1)
+        val charset = try { Charset.forName(name ?: "UTF-8") } catch (_: Exception) { Charsets.UTF_8 }
+        return JSONObject()
+            .put("finalUrl", r.url).put("status", r.status).put("contentType", r.type)
+            .put("body", String(r.bytes, charset)).put("truncated", r.cut)
+    }
+
+    private fun fetchImage(address: String): JSONObject {
+        val r = request(address, "image/avif,image/webp,image/*;q=0.8", MAX_IMAGE_BYTES)
+        val type = r.type.lowercase().substringBefore(";").trim()
+        if (r.status !in 200..299) throw Exception("Image HTTP ${r.status}")
+        if (!type.startsWith("image/")) throw Exception("Not an image.")
+        if (r.cut) throw Exception("Image is too large.")
+        return JSONObject().put("url", r.url).put("contentType", type)
+            .put("base64", Base64.encodeToString(r.bytes, Base64.NO_WRAP))
+    }
+
+    private fun openUrl(address: String) {
+        val uri = Uri.parse(address)
+        if (uri.scheme != "https" && uri.scheme != "http") throw Exception("Only web links can be opened.")
+        cordova.activity.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    private fun saveFile(rawName: String, base64: String, mime: String): JSONObject {
+        val name = rawName.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").takeLast(80).trim('.', ' ').ifEmpty { "aira-file" }
+        val data = Base64.decode(base64, Base64.DEFAULT)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = cordova.activity.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, mime)
+                put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AIRA")
+            }
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw Exception("File nahi ban payi.")
+            resolver.openOutputStream(uri)?.use { it.write(data) } ?: throw Exception("File likh nahi payi.")
+            return JSONObject().put("name", name).put("location", "Downloads/AIRA/$name").put("uri", uri.toString())
+        }
+        // Android 9 aur purane: app ka apna folder (permission nahi chahiye)
+        val dir = File(cordova.activity.getExternalFilesDir(null), "AIRA").apply { mkdirs() }
+        val file = File(dir, name)
+        file.writeBytes(data)
+        return JSONObject().put("name", name).put("location", file.absolutePath).put("uri", "")
+    }
+
+    private fun useFile(share: Boolean, address: String, mime: String) {
+        val uri = Uri.parse(address)
+        if (uri.scheme != "content") throw Exception("File Files app se kholo.")
+        val intent = if (share) {
+            Intent.createChooser(
+                Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share")
+        } else {
+            Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        cordova.activity.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

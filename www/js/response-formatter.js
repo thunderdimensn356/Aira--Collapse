@@ -224,140 +224,119 @@
     };
   }
 
-  function renderSources(responseTarget, results) {
-    if (!Array.isArray(results) || !results.length) return;
-
-    const row = responseTarget.closest(".ai-message");
-    if (!row) return;
-
-    const section = document.createElement("section");
-    section.className = "aira-sources";
-    section.style.marginTop = "12px";
-    section.style.fontSize = "12px";
-
-    const heading = document.createElement("strong");
-    heading.textContent = "SOURCES";
-    heading.style.display = "block";
-    heading.style.marginBottom = "6px";
-
-    section.appendChild(heading);
-
-    results.slice(0, 3).forEach((result, index) => {
-      const url = safeURL(result.url);
-      if (!url) return;
-
-      const item = document.createElement("div");
-      item.style.marginBottom = "7px";
-
-      const link = document.createElement("a");
-      link.href = url.href;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = (index + 1) + ". " +
-        String(result.title || url.hostname);
-
-      link.style.color = "#333";
-      link.style.textDecoration = "underline";
-      link.style.overflowWrap = "anywhere";
-
-      const domain = document.createElement("div");
-      domain.textContent = url.hostname;
-      domain.style.color = "#999";
-      domain.style.fontSize = "10px";
-
-      item.append(link, domain);
-      section.appendChild(item);
-    });
-
-    if (section.children.length > 1) {
-      row.appendChild(section);
-    }
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
   }
 
-  /**
-   * Render image results in the chat (with real links).
-   * Tries to load a small thumbnail; falls back to link if image fails.
-   */
+  function host(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return ""; }
+  }
+
+  function openLink(url) {
+    if (window.AiraWeb && window.AiraWeb.openUrl) window.AiraWeb.openUrl(url, function () {}, function (e) { alert(String(e)); });
+    else window.open(url, "_blank");
+  }
+
+  // Har web link phone ke browser mein khule, warna app ka page hi badal jata hai
+  document.addEventListener("click", function (event) {
+    const a = event.target.closest && event.target.closest("a[href^='http']");
+    if (!a) return;
+    event.preventDefault();
+    openLink(a.getAttribute("href"));
+  });
+
+  function linkTo(url, text, cls) {
+    const a = el("a", cls, text);
+    a.href = url;
+    return a;
+  }
+
+  function viewer(img, src) {
+    const box = el("div", "aira-viewer");
+    const big = el("img");
+    big.src = src;
+    big.onload = function () {
+      // Asli badi image aa jaye to use dikhao
+      const full = new Image();
+      full.referrerPolicy = "no-referrer";
+      full.onload = function () { big.src = full.src; };
+      full.src = img.url;
+      big.onload = null;
+    };
+    const bar = el("div", "aira-viewer-bar");
+    const close = el("button", "", "Band karo");
+    close.type = "button";
+    close.onclick = function () { box.remove(); };
+    bar.append(linkTo(img.page, "Source: " + host(img.page)), linkTo(img.url, "Original image"), close);
+    box.append(big, el("p", "", img.title), bar);
+    document.body.appendChild(box);
+  }
+
+  // Thumbnail na khule to native se lao; wo bhi fail ho to card hata do
   function renderImages(responseTarget, images) {
-    if (!Array.isArray(images) || !images.length) return;
-
     const row = responseTarget.closest(".ai-message");
-    if (!row) return;
+    if (!row || !images || !images.length) return;
+    const grid = el("div", "aira-images");
 
-    const section = document.createElement("section");
-    section.className = "aira-images";
-    section.style.marginTop = "12px";
-    section.style.fontSize = "12px";
-
-    const heading = document.createElement("strong");
-    heading.textContent = "IMAGES";
-    heading.style.display = "block";
-    heading.style.marginBottom = "8px";
-    section.appendChild(heading);
-
-    const grid = document.createElement("div");
-    grid.style.display = "flex";
-    grid.style.flexWrap = "wrap";
-    grid.style.gap = "8px";
-
-    images.slice(0, 4).forEach((img, index) => {
-      const url = safeURL(img.url || img.thumbnail);
-      if (!url) return;
-
-      const card = document.createElement("div");
-      card.style.width = "120px";
-      card.style.flex = "0 0 120px";
-      card.style.border = "1px solid #ddd";
-      card.style.borderRadius = "6px";
-      card.style.overflow = "hidden";
-      card.style.background = "#fafafa";
-
-      const link = document.createElement("a");
-      link.href = url.href;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.style.display = "block";
-      link.style.textDecoration = "none";
-      link.style.color = "#333";
-
-      const thumb = document.createElement("img");
-      thumb.alt = String(img.title || "Image " + (index + 1));
-      thumb.style.width = "100%";
-      thumb.style.height = "90px";
-      thumb.style.objectFit = "cover";
-      thumb.style.display = "block";
-      thumb.style.background = "#eee";
-      // Prefer thumbnail if present, otherwise full URL
-      thumb.src = (img.thumbnail && safeURL(img.thumbnail)) ? img.thumbnail : url.href;
+    images.forEach(function (img) {
+      const src = safeURL(img.thumbnail || img.url);
+      if (!src) return;
+      const card = el("figure");
+      const thumb = el("img");
+      let tried = false;
+      thumb.alt = img.title;
+      thumb.referrerPolicy = "no-referrer";
       thumb.onerror = function () {
-        this.style.display = "none";
-        const fallback = document.createElement("div");
-        fallback.textContent = "🔗 Open";
-        fallback.style.padding = "30px 8px";
-        fallback.style.textAlign = "center";
-        fallback.style.color = "#666";
-        fallback.style.fontSize = "11px";
-        this.parentNode.insertBefore(fallback, this);
+        if (tried || !window.AiraWeb || !window.AiraWeb.fetchImage) return card.remove();
+        tried = true;
+        window.AiraWeb.fetchImage(src.href.replace(/^http:/, "https:"),
+          function (r) { thumb.src = "data:" + r.contentType + ";base64," + r.base64; },
+          function () { card.remove(); });
       };
-
-      const caption = document.createElement("div");
-      caption.textContent = String(img.title || url.hostname).slice(0, 40);
-      caption.style.padding = "4px 6px";
-      caption.style.fontSize = "10px";
-      caption.style.lineHeight = "1.3";
-      caption.style.overflow = "hidden";
-      caption.style.textOverflow = "ellipsis";
-      caption.style.whiteSpace = "nowrap";
-
-      link.append(thumb, caption);
-      card.appendChild(link);
+      thumb.src = src.href;
+      thumb.onclick = function () { viewer(img, thumb.src); };
+      const caption = el("figcaption");
+      caption.append(el("span", "", img.title), linkTo(img.page, host(img.page)));
+      card.append(thumb, caption);
       grid.appendChild(card);
     });
+    row.appendChild(grid);
+  }
 
-    if (grid.children.length) {
-      section.appendChild(grid);
-      row.appendChild(section);
-    }
+  function renderLinks(responseTarget, results, limit) {
+    const row = responseTarget.closest(".ai-message");
+    if (!row || !results || !results.length) return;
+    const section = el("section", "aira-sources");
+    results.slice(0, limit || 4).forEach(function (r, i) {
+      const item = el("div");
+      item.append(linkTo(r.url, (i + 1) + ". " + (r.title || host(r.url))), el("small", "", host(r.url)));
+      const read = el("button", "", "Padho");
+      read.type = "button";
+      read.onclick = function () {
+        const input = document.getElementById("chat-input");
+        input.value = "padho " + r.url;
+        document.getElementById("send-btn").click();
+      };
+      item.appendChild(read);
+      section.appendChild(item);
+    });
+    row.appendChild(section);
+  }
+
+  function renderActions(responseTarget, actions) {
+    const row = responseTarget.closest(".ai-message");
+    if (!row) return;
+    const bar = el("div", "aira-actions");
+    actions.forEach(function (a) {
+      const button = el("button", "", a[0]);
+      button.type = "button";
+      button.onclick = a[1];
+      bar.appendChild(button);
+    });
+    row.appendChild(bar);
   }
 
   const api = {
@@ -365,8 +344,10 @@
     createStream,
     createActivity,
     renderMarkdown,
-    renderSources,
-    renderImages
+    renderSources: renderLinks,
+    renderImages,
+    renderActions,
+    openLink
   };
 
   global.AiraFormatter = api;
