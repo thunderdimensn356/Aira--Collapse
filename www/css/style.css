@@ -271,3 +271,4 @@ button { font: inherit; }
 .aira-viewer p { margin: 0; font-size: 13px; text-align: center; }
 .aira-viewer-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .aira-viewer-bar a, .aira-viewer-bar button { color: #fff; font-size: 13px; background: none; border: 1px solid #777; border-radius: 14px; padding: 6px 12px; text-decoration: none; }
+.aira-noimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; padding: 8px; background: #eee; color: #555; font: 11px sans-serif; text-align: center; overflow-wrap: anywhere; }

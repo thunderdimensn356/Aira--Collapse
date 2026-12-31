@@ -279,6 +279,7 @@
   function renderImages(responseTarget, images) {
     const row = responseTarget.closest(".ai-message");
     if (!row || !images || !images.length) return;
+    row.airaData = Object.assign(row.airaData || {}, { images: images });
     const grid = el("div", "aira-images");
 
     images.forEach(function (img) {
@@ -286,15 +287,23 @@
       if (!src) return;
       const card = el("figure");
       const thumb = el("img");
-      let tried = false;
+      let step = 0;
       thumb.alt = img.title;
       thumb.referrerPolicy = "no-referrer";
+      const failed = function (why) {
+        const note = el("div", "aira-noimg", "Photo load nahi hui" + (why ? " (" + why + ")" : ""));
+        thumb.replaceWith(note);
+        note.onclick = function () { openLink(img.url); };
+      };
       thumb.onerror = function () {
-        if (tried || !window.AiraWeb || !window.AiraWeb.fetchImage) return card.remove();
-        tried = true;
-        window.AiraWeb.fetchImage(src.href.replace(/^http:/, "https:"),
-          function (r) { thumb.src = "data:" + r.contentType + ";base64," + r.base64; },
-          function () { card.remove(); });
+        step++;
+        if (step === 1 && window.AiraWeb && window.AiraWeb.fetchImage) {
+          return window.AiraWeb.fetchImage(src.href.replace(/^http:/, "https:"),
+            function (r) { thumb.src = "data:" + r.contentType + ";base64," + r.base64; },
+            function (e) { if (img.url !== src.href) { step = 2; thumb.src = img.url; } else failed(String(e)); });
+        }
+        if (step === 2 && img.url !== src.href) { thumb.src = img.url; return; }
+        failed("");
       };
       thumb.src = src.href;
       thumb.onclick = function () { viewer(img, thumb.src); };
@@ -309,6 +318,9 @@
   function renderLinks(responseTarget, results, limit) {
     const row = responseTarget.closest(".ai-message");
     if (!row || !results || !results.length) return;
+    row.airaData = Object.assign(row.airaData || {}, {
+      results: results.slice(0, limit || 4).map(function (r) { return { title: r.title, url: r.url }; })
+    });
     const section = el("section", "aira-sources");
     results.slice(0, limit || 4).forEach(function (r, i) {
       const item = el("div");

@@ -440,6 +440,19 @@
         return true;
       }
 
+      // Key dialog mein lo, taaki chat history mein save na ho
+      if (/^brave key$/i.test(value)) {
+        typing.remove();
+        const key = window.prompt("Brave Search API key paste karo (hatane ke liye khali chhodo)");
+        let note = "Kuch nahi badla.";
+        if (key !== null) {
+          localStorage.setItem("airaBraveKey", key.trim());
+          note = key.trim() ? "Brave key save ho gayi. Ab 'search test' likho." : "Brave key hata di.";
+        }
+        await typeText(addAIMessage(), note);
+        return true;
+      }
+
       if (/^(search|web) test$/i.test(value)) {
         say("TESTING");
         const report = await web.selfTest();

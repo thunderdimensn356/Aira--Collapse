@@ -95,16 +95,17 @@
     if (!onDrive()) return;
     try {
       const list = await exec("rclone lsf --dirs-only 'gd:AIRA/my memory/'");
+      let changed = false;
       for (const line of list.split("\n")) {
         const dir = folder(line.replace(/\/$/, "").trim());
         if (!dir) continue;
         const saved = JSON.parse(await exec("rclone cat 'gd:AIRA/my memory/" + dir + "/memory.json'"));
         const name = saved.name;
         delete saved.name;
-        if (name && (!data.chats[name] || (saved.updated || 0) > (data.chats[name].updated || 0))) data.chats[name] = saved;
+        if (name && (!data.chats[name] || (saved.updated || 0) > (data.chats[name].updated || 0))) { data.chats[name] = saved; if (name === data.active) changed = true; }
       }
       save();
-      if (!send.disabled) { render(); reset(); }
+      if (changed && !send.disabled) { render(); reset(); }
     } catch (e) { /* internet na ho to phone wali copy */ }
   }
 
@@ -129,6 +130,10 @@
         label.textContent = "AIRA";
         p.className = "ai-response-text";
         row.append(label, p);
+        if (m.x && window.AiraFormatter) {
+          window.AiraFormatter.renderImages(p, m.x.images);
+          window.AiraFormatter.renderSources(p, m.x.results, 8);
+        }
       }
       box.appendChild(row);
     });
@@ -147,7 +152,9 @@
     if (!reply) return;
     last = row;
     const c = chat();
-    c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.innerText });
+    c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.innerText, x: row.airaData });
+    // Jagah bachane ke liye photos sirf haal ke messages mein
+    c.msgs.slice(0, -10).forEach(function (m) { delete m.x; });
     if (REMEMBER.test(user.textContent)) {
       const fact = extractFact(user.textContent);
       if (fact && !(c.facts || []).includes(fact)) {

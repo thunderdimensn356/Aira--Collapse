@@ -42,11 +42,17 @@ class AiraWebEnginePlugin : CordovaPlugin() {
     private val executor = Executors.newFixedThreadPool(4)
 
     override fun execute(action: String, args: JSONArray, callbackContext: CallbackContext): Boolean {
-        if (action !in setOf("fetchPage", "fetchImage", "openUrl", "saveFile", "openFile", "shareFile")) return false
+        if (action !in setOf("fetchPage", "fetchImage", "openUrl", "saveFile", "openFile", "shareFile", "fetchBrave")) return false
         executor.execute {
             try {
                 when (action) {
                     "fetchPage" -> callbackContext.success(fetchPage(args.getString(0)))
+                    "fetchBrave" -> {
+                        val address = args.getString(0)
+                        // Key sirf Brave ke apne server ko jaye
+                        if (!address.startsWith("https://api.search.brave.com/")) throw Exception("Galat Brave address.")
+                        callbackContext.success(fetchPage(address, args.getString(1)))
+                    }
                     "fetchImage" -> callbackContext.success(fetchImage(args.getString(0)))
                     "openUrl" -> { openUrl(args.getString(0)); callbackContext.success() }
                     "saveFile" -> callbackContext.success(saveFile(args.getString(0), args.getString(1), args.getString(2)))
@@ -78,7 +84,7 @@ class AiraWebEnginePlugin : CordovaPlugin() {
 
     private class Reply(val url: String, val status: Int, val type: String, val bytes: ByteArray, val cut: Boolean)
 
-    private fun request(start: String, accept: String, limit: Int): Reply {
+    private fun request(start: String, accept: String, limit: Int, token: String? = null): Reply {
         var current = start
         for (hop in 0..MAX_REDIRECTS) {
             val url = validateUrl(current)
@@ -92,6 +98,7 @@ class AiraWebEnginePlugin : CordovaPlugin() {
                 c.setRequestProperty("User-Agent", if (wiki) APP_AGENT else USER_AGENT)
                 c.setRequestProperty("Accept", accept)
                 c.setRequestProperty("Accept-Language", "en-US,en;q=0.9,hi;q=0.8")
+                if (token != null && url.host == "api.search.brave.com") c.setRequestProperty("X-Subscription-Token", token)
                 val status = c.responseCode
                 if (status in listOf(301, 302, 303, 307, 308)) {
                     val next = c.getHeaderField("Location") ?: throw Exception("Redirect location missing.")
@@ -117,8 +124,8 @@ class AiraWebEnginePlugin : CordovaPlugin() {
         throw Exception("Too many redirects.")
     }
 
-    private fun fetchPage(address: String): JSONObject {
-        val r = request(address, "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,*/*;q=0.8", MAX_PAGE_BYTES)
+    private fun fetchPage(address: String, token: String? = null): JSONObject {
+        val r = request(address, "text/html,application/xhtml+xml,application/xml;q=0.9,application/json;q=0.9,*/*;q=0.8", MAX_PAGE_BYTES, token)
         val name = Regex("charset=\"?([\\w-]+)", RegexOption.IGNORE_CASE).find(r.type)?.groupValues?.get(1)
         val charset = try { Charset.forName(name ?: "UTF-8") } catch (_: Exception) { Charsets.UTF_8 }
         return JSONObject()
