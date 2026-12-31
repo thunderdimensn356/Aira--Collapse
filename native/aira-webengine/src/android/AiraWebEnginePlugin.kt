@@ -34,6 +34,7 @@ class AiraWebEnginePlugin : CordovaPlugin() {
         private const val MAX_IMAGE_BYTES = 3 * 1024 * 1024
         private const val MAX_REDIRECTS = 5
         private const val TIMEOUT = 12000
+        private const val APP_AGENT = "AiraApp/1.2 (https://github.com/thunderdimensn356/Aira--Collapse)"
         private const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     }
@@ -86,7 +87,9 @@ class AiraWebEnginePlugin : CordovaPlugin() {
                 c.connectTimeout = TIMEOUT
                 c.readTimeout = TIMEOUT
                 c.instanceFollowRedirects = false
-                c.setRequestProperty("User-Agent", USER_AGENT)
+                // Wikimedia fake browser naam ko 429 deta hai, app ka asli naam chahiye
+                val wiki = url.host.endsWith("wikipedia.org") || url.host.endsWith("wikimedia.org")
+                c.setRequestProperty("User-Agent", if (wiki) APP_AGENT else USER_AGENT)
                 c.setRequestProperty("Accept", accept)
                 c.setRequestProperty("Accept-Language", "en-US,en;q=0.9,hi;q=0.8")
                 val status = c.responseCode

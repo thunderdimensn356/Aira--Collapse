@@ -97,15 +97,28 @@
     return { title: clean(title) || "Image", url: image, thumbnail: thumb, page: webUrl(page) || image, type: "image" };
   }
 
+  // Wikipedia article ki main photo: sabse bharosemand
+  async function wikiImages(q) {
+    const data = JSON.parse((await get("https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=8&prop=pageimages%7Cinfo&piprop=thumbnail%7Coriginal&pithumbsize=500&inprop=url&gsrsearch=" + enc(q))).body);
+    return Object.values((data.query && data.query.pages) || {}).sort(function (a, b) { return a.index - b.index; }).map(function (p) {
+      return p.thumbnail ? picture(p.title, (p.original || p.thumbnail).source, p.thumbnail.source, p.fullurl) : null;
+    }).filter(Boolean);
+  }
+
   const IMAGES = {
     bing: async function (q) {
-      const doc = html((await get("https://www.bing.com/images/search?adlt=strict&form=HDRSC2&q=" + enc(q))).body);
+      const doc = html((await get("https://www.bing.com/images/async?adlt=strict&mmasync=1&first=0&count=35&setlang=en&mkt=en-US&q=" + enc(q))).body);
       return Array.from(doc.querySelectorAll("a.iusc[m]")).map(function (a) {
         try {
           const m = JSON.parse(a.getAttribute("m"));
           return picture(strip(m.t || m.desc), m.murl, m.turl, m.purl);
         } catch (e) { return null; }
       }).filter(Boolean);
+    },
+    wikipedia: wikiImages,
+    openverse: async function (q) {
+      const data = JSON.parse((await get("https://api.openverse.org/v1/images/?page_size=12&mature=false&q=" + enc(q))).body);
+      return data.results.map(function (r) { return picture(r.title, r.url, r.thumbnail, r.foreign_landing_url); }).filter(Boolean);
     },
     duckduckgo: async function (q) {
       const first = (await get("https://duckduckgo.com/?iax=images&ia=images&q=" + enc(q))).body;
@@ -167,8 +180,11 @@
     for (const name of Object.keys(providers)) {
       try {
         const list = (await providers[name](q)).filter(filter);
-        log.push(name + ": " + list.length);
-        found = relevant(found.concat(list), q);
+        const good = relevant(list, q);
+        // search test ke liye: kitne mile, kitne kaam ke
+        log.push(name + ": " + list.length + " mile, " + good.length + " match" +
+          (list.length && !good.length ? " (jaise: " + list[0].title.slice(0, 40) + ")" : ""));
+        found = relevant(found.concat(good), q);
       } catch (e) {
         log.push(name + ": " + e.message);
         if (/plugin/i.test(e.message)) throw e;
@@ -273,7 +289,9 @@
     for (const group of [["Text", TEXT], ["Images", IMAGES]]) {
       for (const name of Object.keys(group[1])) {
         try {
-          lines.push(group[0] + " " + name + ": " + (await group[1][name]("taj mahal")).length + " results");
+          const list = await group[1][name]("taj mahal");
+          lines.push(group[0] + " " + name + ": " + list.length + " mile, " + relevant(list, "taj mahal").length + " match" +
+            (list.length ? " | " + list[0].title.slice(0, 40) : ""));
         } catch (e) { lines.push(group[0] + " " + name + ": FAIL (" + e.message + ")"); }
       }
     }
