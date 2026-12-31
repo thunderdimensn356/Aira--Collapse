@@ -24,18 +24,6 @@
     return r;
   }
 
-  function braveKey() {
-    try { return localStorage.getItem("airaBraveKey") || ""; } catch (e) { return ""; }
-  }
-
-  // null = key nahi hai, is source ko chhod do
-  async function brave(kind, q) {
-    if (!braveKey()) return null;
-    const r = await native("fetchBrave", ["https://api.search.brave.com/res/v1/" + kind + "/search?count=20&safesearch=strict&q=" + enc(q), braveKey()]);
-    if (r.status !== 200) throw new Error("HTTP " + r.status + (r.status === 401 || r.status === 422 ? " (key check karo)" : ""));
-    return JSON.parse(r.body);
-  }
-
   const html = function (text) { return new DOMParser().parseFromString(text, "text/html"); };
   const clean = function (v) { return String(v || "").replace(/\s+/g, " ").trim(); };
   const strip = function (v) { return clean(html(String(v || "")).body.textContent); };
@@ -66,12 +54,6 @@
   }
 
   const TEXT = {
-    brave: async function (q) {
-      const data = await brave("web", q);
-      return ((data && data.web && data.web.results) || []).map(function (r) {
-        return item(strip(r.title), r.url, strip(r.description));
-      });
-    },
     duckduckgo: async function (q) {
       const doc = html((await get("https://html.duckduckgo.com/html/?q=" + enc(q))).body);
       return Array.from(doc.querySelectorAll(".result:not(.result--ad)")).map(function (n) {
@@ -124,12 +106,6 @@
   }
 
   const IMAGES = {
-    brave: async function (q) {
-      const data = await brave("images", q);
-      return ((data && data.results) || []).map(function (r) {
-        return picture(r.title, r.properties && r.properties.url, r.thumbnail && r.thumbnail.src, r.url);
-      }).filter(Boolean);
-    },
     bing: async function (q) {
       const doc = html((await get("https://www.bing.com/images/async?adlt=strict&mmasync=1&first=0&count=35&setlang=en&mkt=en-US&q=" + enc(q))).body);
       return Array.from(doc.querySelectorAll("a.iusc[m]")).map(function (a) {
@@ -324,7 +300,7 @@
 
   global.AiraResearch = {
     research: research, buildPrompt: buildPrompt, requiresWeb: requiresWeb, wantsImages: wantsImages,
-    wantsLinks: wantsLinks, hasBraveKey: function () { return !!braveKey(); }, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
+    wantsLinks: wantsLinks, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
     selfTest: selfTest, webUrl: webUrl, native: native
   };
 })(window);
