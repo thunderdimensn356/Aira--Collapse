@@ -275,7 +275,8 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
             ConversationConfig(
                 systemInstruction = Contents.of(
                     "You are AIRA, a helpful AI assistant. " +
-                    "Give accurate, clear and concise answers."
+                    "Understand what the user means even with spelling mistakes. " +
+                    "Give complete, accurate answers with as much detail as the question needs."
                 )
             )
         )

@@ -194,6 +194,7 @@
         let repetitionStopped = false;
         let generatedText = "";
         let cancellationError = null;
+        let kept = "";
 
         const stream = window.AiraFormatter
           ? window.AiraFormatter.createStream(target)
@@ -210,12 +211,14 @@
           completed = true;
           clearResponse();
           typing.remove();
+          if (kept && window.AiraFormatter) window.AiraFormatter.renderMarkdown(target, kept);
+          else target.textContent = kept;
 
           if (activity) {
             activity.setStage("cancelled", "repetition detected");
           }
 
-          resolve("cancelled");
+          resolve(kept ? "completed" : "cancelled");
         }
 
         function finishResponse() {
@@ -270,6 +273,7 @@
 
             if (cutoff >= 0) {
               repetitionStopped = true;
+              kept = nextText.slice(0, cutoff).trim();
               generatedText = "";
 
               clearResponse();
@@ -486,7 +490,17 @@
       if (!web.requiresWeb(value) || /plugin/i.test(value)) return false;
 
       say("SEARCHING WEB");
-      const data = await web.research(value, { deep: /\b(deep|detail\w*)\b/i.test(value) });
+      let query = "";
+      if (!web.isAdvancedQuery(value) && window.AiraApi && await window.AiraApi.enabled()) {
+        try {
+          const reply = await window.AiraApi.chat([{ role: "user", content:
+            "Turn this request into one short web search query. Fix spelling mistakes and names. " +
+            "Leave out words like show, give, image and any count. Reply with the query only.\n\n" + value }]);
+          const line = String(reply.text || "").trim().split("\n")[0].replace(/^["']+|["'.]+$/g, "");
+          if (line.length > 1 && line.length < 100) query = line;
+        } catch (e) { /* apna tareeka chalega */ }
+      }
+      const data = await web.research(value, { query: query, deep: /\b(deep|detail\w*)\b/i.test(value) });
       lastResearch = data;
       lastAnswer = "";
       let target;
@@ -507,7 +521,7 @@
         target.textContent = (data.images.length ? "Images: " : "Links: ") + data.query;
       }
       window.AiraFormatter.renderImages(target, data.images, data.spare);
-      window.AiraFormatter.renderSources(target, data.results, data.linksOnly ? 8 : 4);
+      window.AiraFormatter.renderSources(target, data.results, data.linksOnly ? 8 : 6);
       const actions = [["ZIP banao", command("zip banao")], ["File save", command("file banao")]];
       actions.push(["Google par dekho", function () {
         window.AiraFormatter.openLink("https://www.google.com/search?safe=active&q=" + encodeURIComponent(data.query) +

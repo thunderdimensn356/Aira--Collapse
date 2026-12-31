@@ -16,7 +16,7 @@
     try { localStorage.setItem("airaAce", JSON.stringify(data)); } catch (e) { alert("Chat save nahi hui: jagah bhar gayi."); }
   };
   const cut = function (text, n) { return text.length > n ? text.slice(0, n) + "…" : text; };
-  const TONE = "Tum AIRA ho, user ki dost. Seedhi, chhoti, natural baat karo. Formal shabd, lambi bhoomika aur 'how can I assist you' mat bolo. User kuch yaad rakhne ko kahe to ek chhoti si haan kaafi hai.";
+  const TONE = "Tum AIRA ho, user ki dost. Seedhi aur natural baat karo. Spelling galat ho to bhi matlab samjho. Sawal ko jitni detail chahiye utni poori do, adhoora mat chhodo. Formal shabd, lambi bhoomika aur 'how can I assist you' mat bolo. User kuch yaad rakhne ko kahe to ek chhoti si haan kaafi hai.";
   const system = function () {
     const c = chat();
     return "\n" + TONE + (window.AiraMemory ? window.AiraMemory.text() : "") +
