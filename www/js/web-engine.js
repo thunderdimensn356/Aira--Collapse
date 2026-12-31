@@ -140,7 +140,7 @@
   const NOISE = new Set("the and for with from what who how image images photo photos pic pics hd latest current today new pdf anime cartoon wallpaper movie".split(" "));
 
   // Aksar galat likhe jane wale naam
-  const SPELL = [[/\b(d[io]r[ae]?i?mon|doraimon)\b|डोरेमोन/gi, "Doraemon"], [/\bshin ?chan\b/gi, "Shin-chan"],
+  const SPELL = [[/\bd(?:oe|o|e|i|u)r[aeiouy]{0,2}m[aou]n\b|डोरेमोन|डोरेमॉन/gi, "Doraemon"], [/\bshin ?chan\b/gi, "Shin-chan"],
     [/\bnarut[ou]*\b/gi, "Naruto"], [/\bpika ?chu+\b/gi, "Pikachu"]];
   const COUNTS = { ek: 1, one: 1, single: 1, a: 1, an: 1, "एक": 1, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4,
     paanch: 5, panch: 5, five: 5, chhe: 6, six: 6, das: 10, ten: 10 };
@@ -234,7 +234,9 @@
   const EXPLICIT = /\b(search (the )?(web|internet|online)|web search|google (karo|search|par|pe)|look it up|internet (par|pe|se)|online (search|dekho)|web (par|pe|se)|search kar\w*|dork\w*|links? (do|dedo|chahiye|bhejo|dikhao))\b/i;
   const FRESH = /\b(latest|currently|current|today|news|breaking|aaj ka|aaj ki|abhi ka|live score|price of|ka price|ki keemat)\b/i;
 
-  function wantsImages(q) { return IMAGE_WORD.test(q) && ASK_WORD.test(q) && !PHONE.test(q); }
+  // Sirf "naam image" likha ho to bhi photo hi chahiye
+  const BARE = /^(?!.*\b(how|what|why|kya|kaise|kyun|docker|disk|iso|system|banao|generate|create|edit)\b)[^?\n]{2,40}\s(images?|photos?|pics?|wallpapers?)\s*[.!]*$/i;
+  function wantsImages(q) { return IMAGE_WORD.test(q) && (ASK_WORD.test(q) || BARE.test(q.trim())) && !PHONE.test(q); }
   function isAdvanced(q) { return OPERATOR.test(q); }
   function wantsLinks(q) { return /\blinks?\b/i.test(q) || isAdvanced(q) || /\bdork\w*\b/i.test(q); }
   function requiresWeb(q) {
