@@ -286,3 +286,38 @@ button { font: inherit; }
 @keyframes airaRipple { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.15); opacity: 0; } }
 @keyframes airaOrbit { from { transform: rotate(0) translateX(14px); } to { transform: rotate(360deg) translateX(14px); } }
 .aira-images.one { grid-template-columns: 1fr; }
+
+/* AIRA SIGNAL: jawab ka apna design */
+.sig { --g: #12a150; --ink: #10201a; --soft: #eefaf3; --edge: #cfe9da; position: relative; padding-left: 20px; color: var(--ink); line-height: 1.6; overflow-wrap: anywhere; }
+.sig::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 4px; width: 2px; border-radius: 2px; background: linear-gradient(var(--g), rgba(18,161,80,.08)); }
+.sig p { margin: 8px 0; }
+.sig strong { background: linear-gradient(transparent 62%, #c4f2d6 62%); }
+.sig code { font-family: ui-monospace, Menlo, Consolas, monospace; background: var(--soft); border-radius: 5px; padding: 1px 5px; font-size: .9em; }
+.sig-core { padding: 11px 13px; background: var(--soft); border: 1px solid var(--edge); border-radius: 4px 16px 16px 16px; font-weight: 600; }
+.sig-head { position: relative; margin: 20px 0 8px; font-size: 16px; }
+.sig-head::before { content: ""; position: absolute; left: -21px; top: .35em; width: 8px; height: 8px; border-radius: 50%; background: var(--g); border: 2px solid #fff; box-shadow: 0 0 0 2px var(--g); }
+.sig-head::after { content: "0" attr(data-n); margin-left: 8px; font: 10px ui-monospace, monospace; color: var(--g); vertical-align: super; }
+.sig ul.sig-dots, .sig ol.sig-steps { list-style: none; margin: 8px 0; padding: 0; }
+.sig-dots li { position: relative; padding-left: 16px; margin: 5px 0; }
+.sig-dots li::before { content: ""; position: absolute; left: 1px; top: .65em; width: 6px; height: 6px; background: var(--g); transform: rotate(45deg); }
+.sig-steps li { position: relative; padding-left: 32px; margin: 10px 0; }
+.sig-steps li::before { content: attr(data-n); position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--g); color: var(--g); font: bold 11px/19px ui-monospace, monospace; text-align: center; box-sizing: border-box; }
+.sig-note { margin: 10px 0; padding: 9px 12px; border: 1px dashed var(--g); border-radius: 12px; font-size: .92em; }
+.sig-flow { margin: 12px 0; }
+.sig-step { position: relative; margin-bottom: 20px; padding: 10px 14px; border: 1px solid var(--edge); border-left: 4px solid var(--g); border-radius: 12px; background: #fff; }
+.sig-step b, .sig-step span { display: block; }
+.sig-step span { font-size: .86em; color: #567064; }
+.sig-step:not(:last-child)::after { content: "▼"; position: absolute; left: 14px; bottom: -18px; font-size: 10px; color: var(--g); }
+.sig-step:last-child { margin-bottom: 0; background: #0f3d29; border-color: #0f3d29; color: #fff; }
+.sig-step:last-child span { color: #bfe8d0; }
+.sig-table { overflow-x: auto; margin: 12px 0; border: 1px solid var(--edge); border-radius: 14px; }
+.sig-table table { border-collapse: collapse; width: 100%; font-size: .88em; overflow-wrap: normal; word-break: normal; }
+.sig-table th { background: #0f3d29; color: #fff; text-align: left; }
+.sig-table th, .sig-table td { padding: 8px 11px; min-width: 76px; vertical-align: top; }
+.sig-table tr:nth-child(odd) td { background: var(--soft); }
+.sig-table td:first-child { font-weight: 700; }
+.sig-code { margin: 12px 0; border-radius: 14px; overflow: hidden; background: #0c1a14; color: #d9f7e6; }
+.sig-code-bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; background: #14291f; font: 11px ui-monospace, monospace; color: #7ef2a8; }
+.sig-code-bar button { background: none; border: 1px solid #2f5a45; border-radius: 10px; color: inherit; font: inherit; padding: 3px 10px; }
+.sig-code pre { margin: 0; padding: 12px; overflow-x: auto; white-space: pre; font-size: 12px; overflow-wrap: normal; }
+.sig-code code { background: none; padding: 0; color: inherit; }

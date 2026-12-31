@@ -116,6 +116,7 @@
         label.textContent = "AIRA";
         p.className = "ai-response-text";
         row.append(label, p);
+        if (window.AiraFormatter) window.AiraFormatter.renderMarkdown(p, m.t);
         if (m.x && window.AiraFormatter) {
           window.AiraFormatter.renderImages(p, m.x.images);
           window.AiraFormatter.renderSources(p, m.x.results, 8);
@@ -138,7 +139,7 @@
     if (!reply) return;
     last = row;
     const c = chat();
-    c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.innerText, x: row.airaData });
+    c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.airaSource || reply.innerText, x: row.airaData });
     // Jagah bachane ke liye photos sirf haal ke messages mein
     c.msgs.slice(0, -10).forEach(function (m) { delete m.x; });
     c.updated = Date.now();

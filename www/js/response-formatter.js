@@ -64,105 +64,139 @@
     }
   }
 
+  function node(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) appendInline(n, text);
+    return n;
+  }
+
+  const cells = function (line) {
+    return line.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return c.trim(); });
+  };
+
+  // Process: ek ke neeche ek jude hue dabbe. "Naam: kaam" do line ban jata hai
+  function flow(steps) {
+    const box = node("div", "sig-flow");
+    steps.forEach(function (step) {
+      const parts = step.match(/^([^:|]{2,40})\s*[:|]\s*(.+)$/);
+      const item = node("div", "sig-step");
+      item.appendChild(node("b", "", parts ? parts[1] : step));
+      if (parts) item.appendChild(node("span", "", parts[2]));
+      box.appendChild(item);
+    });
+    return box;
+  }
+
+  function codeCard(language, code) {
+    const card = node("div", "sig-code");
+    const bar = node("div", "sig-code-bar");
+    const label = document.createElement("span");
+    label.textContent = language || "code";
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copy";
+    copy.onclick = function () {
+      const done = function () { copy.textContent = "Copied ✓"; setTimeout(function () { copy.textContent = "Copy"; }, 1500); };
+      const old = function () {
+        const area = document.createElement("textarea");
+        area.value = code;
+        document.body.appendChild(area);
+        area.select();
+        if (document.execCommand("copy")) done();
+        area.remove();
+      };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(done, old);
+      else old();
+    };
+    bar.append(label, copy);
+    const pre = document.createElement("pre");
+    const inner = document.createElement("code");
+    inner.textContent = code;
+    pre.appendChild(inner);
+    card.append(bar, pre);
+    return card;
+  }
+
+  // AIRA Signal: har jawab ek green signal line par chalta hai
   function renderMarkdown(target, source) {
     const lines = String(source || "").replace(/\r/g, "").split("\n");
     target.replaceChildren();
+    target.airaSource = String(source || "");
+    const root = node("div", "sig");
+    let i = 0, section = 0;
 
-    let index = 0;
+    while (i < lines.length) {
+      const line = lines[i];
+      if (!line.trim() || /^\s*([-*_])\1{2,}\s*$/.test(line)) { i++; continue; }
 
-    while (index < lines.length) {
-      const line = lines[index];
-
-      if (!line.trim()) {
-        index++;
-        continue;
-      }
-
-      if (line.trim().startsWith("```")) {
-        index++;
+      const fence = line.trim().match(/^```\s*([\w+-]*)/);
+      if (fence) {
         const code = [];
-
-        while (index < lines.length && !lines[index].trim().startsWith("```")) {
-          code.push(lines[index++]);
-        }
-
-        if (index < lines.length) index++;
-
-        const pre = document.createElement("pre");
-        const codeElement = document.createElement("code");
-
-        codeElement.textContent = code.join("\n");
-        pre.appendChild(codeElement);
-
-        pre.style.whiteSpace = "pre-wrap";
-        pre.style.overflowWrap = "anywhere";
-        pre.style.padding = "10px";
-        pre.style.background = "#f1f1f1";
-        pre.style.borderRadius = "6px";
-
-        target.appendChild(pre);
+        i++;
+        while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+        i++;
+        root.appendChild(fence[1] === "flow"
+          ? flow(code.map(function (c) { return c.replace(/^[\s↓→>-]+/, "").trim(); }).filter(Boolean))
+          : codeCard(fence[1], code.join("\n")));
         continue;
       }
 
-      const heading = line.match(/^(#{1,3})\s+(.+)$/);
+      // Table
+      if (line.indexOf("|") !== -1 && /^\s*\|?[\s:|-]*-{2,}[\s:|-]*$/.test(lines[i + 1] || "")) {
+        const head = cells(line);
+        const wrap = node("div", "sig-table");
+        const table = document.createElement("table");
+        const row = function (values, tag) {
+          const tr = document.createElement("tr");
+          head.forEach(function (_, n) { tr.appendChild(node(tag, "", values[n] || "")); });
+          table.appendChild(tr);
+        };
+        row(head, "th");
+        i += 2;
+        while (i < lines.length && lines[i].indexOf("|") !== -1) row(cells(lines[i++]), "td");
+        wrap.appendChild(table);
+        root.appendChild(wrap);
+        continue;
+      }
 
+      const heading = line.match(/^(#{1,4})\s+(.+)$/);
       if (heading) {
-        const element = document.createElement(
-          "h" + heading[1].length
-        );
-
-        appendInline(element, heading[2]);
-        element.style.margin = "10px 0 4px";
-        target.appendChild(element);
-        index++;
+        const h = node("h3", "sig-head", heading[2].replace(/^\d+[.)]\s*/, "").replace(/\*\*/g, ""));
+        h.dataset.n = ++section;
+        root.appendChild(h);
+        i++;
         continue;
       }
 
       if (/^>\s?/.test(line)) {
-        const quote = document.createElement("blockquote");
-        appendInline(quote, line.replace(/^>\s?/, ""));
-        quote.style.borderLeft = "3px solid #aaa";
-        quote.style.paddingLeft = "10px";
-        quote.style.margin = "6px 0";
-        target.appendChild(quote);
-        index++;
+        root.appendChild(node("blockquote", "sig-note", line.replace(/^>\s?/, "")));
+        i++;
         continue;
       }
 
-      if (/^\s*[-*]\s+/.test(line)) {
-        const list = document.createElement("ul");
-
-        while (index < lines.length && /^\s*[-*]\s+/.test(lines[index])) {
-          const item = document.createElement("li");
-          appendInline(item, lines[index].replace(/^\s*[-*]\s+/, ""));
+      const bullet = /^\s*[-*•]\s+/, numbered = /^\s*(\d+)[.)]\s+/;
+      const kind = bullet.test(line) ? bullet : numbered.test(line) ? numbered : null;
+      if (kind) {
+        const list = node(kind === bullet ? "ul" : "ol", kind === bullet ? "sig-dots" : "sig-steps");
+        let n = kind === numbered ? Number(line.match(numbered)[1]) : 0;
+        while (i < lines.length && kind.test(lines[i])) {
+          const item = node("li", "", lines[i++].replace(kind, ""));
+          if (kind === numbered) item.dataset.n = n++;
           list.appendChild(item);
-          index++;
         }
-
-        target.appendChild(list);
+        root.appendChild(list);
         continue;
       }
 
-      if (/^\s*\d+\.\s+/.test(line)) {
-        const list = document.createElement("ol");
-
-        while (index < lines.length && /^\s*\d+\.\s+/.test(lines[index])) {
-          const item = document.createElement("li");
-          appendInline(item, lines[index].replace(/^\s*\d+\.\s+/, ""));
-          list.appendChild(item);
-          index++;
-        }
-
-        target.appendChild(list);
-        continue;
-      }
-
-      const paragraph = document.createElement("p");
-      appendInline(paragraph, line);
-      paragraph.style.margin = "4px 0";
-      target.appendChild(paragraph);
-      index++;
+      root.appendChild(node("p", "", line));
+      i++;
     }
+
+    // Lambe jawab ki pehli baat "core" card mein
+    const first = root.firstElementChild;
+    if (first && first.tagName === "P" && root.children.length > 2) first.className = "sig-core";
+    target.appendChild(root);
   }
 
   function createStream(target) {

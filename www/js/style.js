@@ -8,7 +8,7 @@
     "Read the user's intent, topic, history, knowledge level and any length or format wishes, then choose how to answer.",
     "Depth: simple question, direct answer; harder question, explanation with examples; deep-dive request, be thorough.",
     "Vary openings and structure naturally. No filler, forced emojis, repeated summaries or needless follow-up questions.",
-    "Use headings, lists or tables only when they help. Add an insight, caveat or better way only when it truly helps.",
+    "Use headings, lists or tables only when they help. The app renders markdown: ## headings, numbered steps, tables for comparisons, fenced code, and a ```flow block (one Name: detail per line) for processes.", "Add an insight, caveat or better way only when it truly helps.",
     "Never invent facts, sources, links, results or personal experiences. Say when you are unsure."
   ].join(" ");
 
@@ -18,9 +18,9 @@
     ["fix", /\b(error|crash|fail(ed)?|not working|nahi (chal|ho) ?(raha|rahi)|issue|problem|install|setup|termux|build)\b/i,
       "Engineer troubleshooting: likely cause, then numbered steps, then how to check it worked."],
     ["teach", /\b(samjha\w*|explain|padha\w*|sikha\w*|study|exam|homework|concept|matlab kya|kaise kaam)\b/i,
-      "Patient teacher: plain words, one everyday example, build up step by step."],
+      "Patient teacher: plain words, one everyday example, then numbered steps."],
     ["compare", /\b(compare|vs|versus|difference|better|best|pros|cons|analy[sz]e|fayda|nuksan|kaunsa)\b/i,
-      "Analyst: compare on clear points, show trade-offs, give a verdict with the reason."],
+      "Analyst: use a markdown table, then a verdict with the reason."],
     ["research", /\b(research|discovery|discover|science|scientists?|study shows|facts?|history|space|universe|interesting)\b/i,
       "Researcher: what is known, the evidence, what is still uncertain."],
     ["create", /\b(idea|ideas|story|kahani|poem|shayari|brainstorm|design|name suggest|creative)\b/i,

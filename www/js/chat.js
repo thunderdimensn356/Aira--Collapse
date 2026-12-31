@@ -405,7 +405,8 @@
       target.querySelectorAll("a").forEach(function (a) { a.replaceWith(a.textContent); });
       const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
       while (walker.nextNode()) walker.currentNode.textContent = walker.currentNode.textContent.replace(/https?:\/\/\S+/g, "");
-      return target.innerText.trim();
+      target.airaSource = String(target.airaSource || "").replace(/https?:\/\/\S+/g, "");
+      return target.airaSource.trim() || target.innerText.trim();
     }
 
     function showFile(file, typing) {
@@ -688,7 +689,7 @@
           activity
         );
         if (generationStatus === "completed") {
-          lastAnswer = response.innerText;
+          lastAnswer = response.airaSource || response.innerText;
           lastResearch = null;
         }
 
