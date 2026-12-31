@@ -393,7 +393,7 @@
     async function answerFrom(prompt, target, typing) {
       if (window.AiraApi && await window.AiraApi.enabled()) {
         const result = await window.AiraApi.chat([
-          { role: "system", content: "You are AIRA. Reply in simple English." },
+          { role: "system", content: window.AiraStyle.core + " Reply in simple English." },
           { role: "user", content: prompt }]);
         typing.remove();
         window.AiraFormatter.renderMarkdown(target, result.text);
@@ -645,7 +645,7 @@
         let text;
         try {
           const result = await window.AiraApi.chat(
-            [{ role: "system", content: "Tum AIRA ho. Always reply in simple English, never in Hindi or Hinglish. Tum is phone par apps chala sakti ho. Agar user phone par koi kaam karne ko kahe to sirf [[KAAM]] likho, aur kuch nahi." + window.AiraAce.system() }].concat(window.AiraAce.recent(), [{ role: "user", content: value }]));
+            [{ role: "system", content: window.AiraStyle.core + " Style for this message: " + window.AiraStyle.pick(value).hint + " Always reply in simple English, never in Hindi or Hinglish. Tum is phone par apps chala sakti ho. Agar user phone par koi kaam karne ko kahe to sirf [[KAAM]] likho, aur kuch nahi." + window.AiraAce.system() }].concat(window.AiraAce.recent(), [{ role: "user", content: value }]));
           text = result.text;
           if (text.indexOf("[[KAAM]]") !== -1) text = await window.AiraAgent.run(value);
           apiHistory.push({ role: "assistant", content: text });
@@ -669,6 +669,8 @@
         await initializeModel();
 
         let modelPrompt = window.AiraAce ? window.AiraAce.prompt(value) : value;
+        // Chhote model ko sirf is sawal ka andaaz batao
+        modelPrompt = "[Answer style, do not mention it: " + window.AiraStyle.pick(value).hint + "]\n" + modelPrompt;
 
         const aboutPlugin = /plugin/i.test(value) && window.AiraShell;
         if (aboutPlugin) {
