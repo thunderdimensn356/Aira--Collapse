@@ -120,6 +120,21 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "captureBlock") {
+            cordova.threadPool.execute {
+                try {
+                    if (args.length() > 0) {
+                        privacy().edit().putBoolean("block_capture", args.getBoolean(0)).commit()
+                        secureWindow(args.getBoolean(0))
+                    }
+                    val on = privacy().getBoolean("block_capture", Lock(cordova.context).status().getBoolean("set"))
+                    callbackContext.success(if (on) "on" else "off")
+                } catch (e: Exception) {
+                    callbackContext.error(e.message ?: "Setting save nahi hui")
+                }
+            }
+            return true
+        }
         if (action == "lockStatus" || action == "lockCheck" || action == "lockSet") {
             cordova.threadPool.execute {
                 val lock = Lock(cordova.context)
@@ -349,7 +364,11 @@ class AiraShellPlugin : CordovaPlugin() {
     }
 
     // Lock laga ho to recents aur screenshot mein app ka content na dikhe
-    private fun secureWindow(on: Boolean) {
+    // Settings ka button lock se upar hai; button na chheda ho to lock ke hisab se
+    private fun privacy() = cordova.context.getSharedPreferences("aira_privacy", android.content.Context.MODE_PRIVATE)
+
+    private fun secureWindow(lockSet: Boolean) {
+        val on = privacy().getBoolean("block_capture", lockSet)
         cordova.activity.runOnUiThread {
             val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE
             if (on) cordova.activity.window.addFlags(flag) else cordova.activity.window.clearFlags(flag)
