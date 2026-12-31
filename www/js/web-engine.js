@@ -137,11 +137,39 @@
   };
 
   // ---------------- relevance ----------------
-  const NOISE = new Set("the and for with from what who how image images photo photos pic pics hd latest current today new pdf".split(" "));
+  const NOISE = new Set("the and for with from what who how image images photo photos pic pics hd latest current today new pdf anime cartoon wallpaper movie".split(" "));
+
+  // Aksar galat likhe jane wale naam
+  const SPELL = [[/\b(d[io]r[ae]?i?mon|doraimon)\b|डोरेमोन/gi, "Doraemon"], [/\bshin ?chan\b/gi, "Shin-chan"],
+    [/\bnarut[ou]*\b/gi, "Naruto"], [/\bpika ?chu+\b/gi, "Pikachu"]];
+  const COUNTS = { ek: 1, one: 1, single: 1, a: 1, an: 1, "एक": 1, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4,
+    paanch: 5, panch: 5, five: 5, chhe: 6, six: 6, das: 10, ten: 10 };
+  const COUNT = /(^|\s)(\d{1,2}|ek|one|single|an?|एक|two|teen|three|cha?ar|four|pa+nch|five|chhe|six|das|ten)\s+(?=(?:hd\s+|latest\s+|new\s+)?(?:images?|photos?|pics?|pictures?|wallpapers?|tasveer|फोटो|तस्वीर))/i;
+
+  // "3 taj mahal photos": shuru ki ginti
+  const LEAD = /^\s*(\d|10|ek|one|two|teen|three|cha?ar|four|pa+nch|five)\s+(?=.*(?:images?|photos?|pics?|pictures?|wallpapers?|tasveer))/i;
+
+  // "ek image" = 1, "3 photo" = 3, kuch na bataye to 4
+  function imageCount(q) {
+    const lead = String(q).match(LEAD);
+    const m = String(q).match(COUNT) || (lead && [lead[0], "", lead[1]]);
+    if (m) return Math.min(10, Math.max(1, /^\d/.test(m[2]) ? Number(m[2]) : COUNTS[m[2].toLowerCase()]));
+    return /\b(zyada|jyada|bahut|more|many|saari)\b/i.test(q) ? 8 : 4;
+  }
+
+  // Ek akshar ka farak chalega (doremon / doraemon)
+  function near(a, b) {
+    if (a.length < 5 || Math.abs(a.length - b.length) > 1) return a === b;
+    let i = 0;
+    while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+  }
 
   function words(q) {
-    return q.replace(/-\S+|\b\w+:\S+/g, " ").toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u)
-      .filter(function (w) { return w.length > 1 && !NOISE.has(w); });
+    const all = q.replace(/-\S+|\b\w+:\S+/g, " ").toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u)
+      .filter(function (w) { return w.length > 1; });
+    const main = all.filter(function (w) { return !NOISE.has(w) && !/^\d+$/.test(w); });
+    return main.length ? main : all;
   }
 
   // Jo result query se bilkul match na kare use hatao
@@ -157,7 +185,10 @@
       let text = r.title + " " + (r.snippet || "") + " " + r.url + " " + (r.page || "");
       try { text = decodeURIComponent(text); } catch (e) { /* jaisa hai */ }
       text = text.toLowerCase();
-      return { r: r, i: i, hits: keys.filter(function (k) { return text.indexOf(k) !== -1; }).length };
+      const parts = text.split(/[^\p{L}\p{N}\p{M}]+/u);
+      return { r: r, i: i, hits: keys.filter(function (k) {
+        return text.indexOf(k) !== -1 || parts.some(function (p) { return near(k, p); });
+      }).length };
     });
     const need = keys.length > 2 ? 2 : Math.min(keys.length, 1);
     const good = scored.filter(function (s) { return s.hits >= need; });
@@ -196,7 +227,7 @@
 
   // ---------------- intent ----------------
   const IMAGE_WORD = /\b(images?|photos?|pics?|pictures?|wallpapers?|tasveer(?:ein)?)\b|फोटो|तस्वीर/i;
-  const ASK_WORD = /\b(dikha\w*|dikhao|show|search|find|chahiye|chaiye|bhejo|dhundh?o|of)\b|\b(ki|ka|ke)\s+(\w+\s+)?(images?|photos?|pics?|tasveer)|दिखा/i;
+  const ASK_WORD = /\b(?:images?|photos?|pics?|pictures?)\s+(?:do|de|dedo|de do|dena)\b|\b(?:latest|anime)\b|\b(dikha\w*|dikhao|show|search|find|chahiye|chaiye|bhejo|dhundh?o|of)\b|\b(ki|ka|ke)\s+(\w+\s+)?(images?|photos?|pics?|tasveer)|दिखा/i;
   // Phone ke kaam (camera, gallery, apps) web search nahi hain
   const PHONE = /\b(screen ?shot|screen|camera|selfie|gallery|whatsapp|instagram|youtube|telegram|meri|mera|mere|my|bhejo to)\b/i;
   const OPERATOR = /(^|\s)(site|filetype|ext|intitle|inurl|intext):\S/i;
@@ -214,12 +245,12 @@
     return FRESH.test(q) && !PHONE.test(q);
   }
 
-  const FILLER = /\b(please|pls|plz|search|web|internet|online|google|bing|karo|kar|do|dedo|dikhao|dikha|dikhado|show|find|me|mujhe|hamko|batao|bhejo|chahiye|chaiye|par|pe|se|the|of|ki|ka|ke|ek|kuch|links?|images?|photos?|pics?|pictures?|wallpapers?|tasveer|dork\w*|aira|de|sake|wali|wala|hd|real)\b|फोटो|तस्वीर|दिखाओ/gi;
+  const FILLER = /\b(please|pls|plz|search|web|internet|online|google|bing|karo|kar|do|dedo|dikhao|dikha|dikhado|show|find|me|mujhe|hamko|batao|bhejo|chahiye|chaiye|par|pe|se|the|of|ki|ka|ke|ek|kuch|links?|images?|photos?|pics?|pictures?|wallpapers?|tasveer|wale|jo|to|ek|dena|dedijiye|dork\w*|aira|de|sake|wali|wala|hd|real)\b|फोटो|तस्वीर|दिखाओ/gi;
 
   function toQuery(text) {
     // Operators aur "quoted" hisse ko mat chhedo
     const keep = [];
-    let q = String(text).replace(/"[^"]+"|(^|\s)-?\w+:\S+|(^|\s)-\w+/g, function (m) {
+    let q = SPELL.reduce(function (s, p) { return s.replace(p[0], p[1]); }, String(text)).replace(LEAD, "").replace(COUNT, "$1").replace(/"[^"]+"|(^|\s)-?\w+:\S+|(^|\s)-\w+/g, function (m) {
       keep.push(m.trim());
       return " ";
     });
@@ -255,9 +286,14 @@
     log.length = 0;
     const wantImg = options.images === true || wantsImages(input);
     const query = toQuery(input);
-    let results = [], images = [];
+    let results = [], images = [], spare = [];
     if (wantImg) {
-      images = await collect(IMAGES, query, 8, function () { return true; });
+      const count = imageCount(input);
+      const search = /\b(latest|new|naya|nayi)\b/i.test(input) ? query + " " + new Date().getFullYear() : query;
+      // Kuch extra rakho: koi photo na khule to uski jagah dusri
+      const found = await collect(IMAGES, search, count + 4, function () { return true; });
+      images = found.slice(0, count);
+      spare = found.slice(count);
     }
     if (!wantImg || wantsLinks(input)) {
       results = await collect(TEXT, query, 8, function (r) { return obeys(r, query); });
@@ -271,7 +307,7 @@
       throw new Error("Search mein kuch nahi mila: \"" + query + "\"\n" + log.join("\n") +
         "\nInternet check karo ya chhote shabd likho.");
     }
-    return { query: query, results: results, images: images, advanced: isAdvanced(query), linksOnly: wantsLinks(input) };
+    return { query: query, results: results, images: images, spare: spare, advanced: isAdvanced(query), linksOnly: wantsLinks(input) };
   }
 
   // Chhota model hai, isliye prompt chhota; links app khud dikhata hai
@@ -300,7 +336,7 @@
 
   global.AiraResearch = {
     research: research, buildPrompt: buildPrompt, requiresWeb: requiresWeb, wantsImages: wantsImages,
-    wantsLinks: wantsLinks, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
+    wantsLinks: wantsLinks, imageCount: imageCount, isAdvancedQuery: isAdvanced, openPage: openPage, toQuery: toQuery,
     selfTest: selfTest, webUrl: webUrl, native: native
   };
 })(window);

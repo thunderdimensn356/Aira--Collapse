@@ -16,22 +16,10 @@
     try { localStorage.setItem("airaAce", JSON.stringify(data)); } catch (e) { alert("Chat save nahi hui: jagah bhar gayi."); }
   };
   const cut = function (text, n) { return text.length > n ? text.slice(0, n) + "…" : text; };
-  // "yaad rakho X" / "remember X" se sirf X nikaalo taaki model seedha samajhe
-  const extractFact = function (text) {
-    const m = text.match(/(?:remember|yaad\s+(?:rakh(?:na|o|ana|lo|na\s+ki)?|rakho))\s*[:\-]?\s*(.+)/i);
-    if (m && m[1]) {
-      let fact = m[1].replace(/\s+/g, " ").trim();
-      // "ek number yaad rakho k2v4" jaisa double nahi, pehle se match ho chuka
-      fact = fact.replace(/^(?:ek\s+)?(?:number|code|password|pin|key)\s+(?:hai|is|:)?\s*/i, "").trim() || fact;
-      return fact.slice(0, 200);
-    }
-    return cut(text, 200);
-  };
+  const TONE = "Tum AIRA ho, user ki dost. Seedhi, chhoti, natural baat karo. Formal shabd, lambi bhoomika aur 'how can I assist you' mat bolo. User kuch yaad rakhne ko kahe to ek chhoti si haan kaafi hai.";
   const system = function () {
     const c = chat();
-    const facts = (c.facts || []).join("\n- ");
-    // Chhote model (Gemma 1B) ke liye clear + strong instruction
-    return (facts ? "\n[MEMORY - IMPORTANT] User ne ye facts yaad rakhne ko kaha. Poochne par INHI se jawab do, kabhi 'mujhe nahi pata' mat bolna:\n- " + facts + "\n[/MEMORY]\n" : "") +
+    return "\n" + TONE + (window.AiraMemory ? window.AiraMemory.text() : "") +
       (c.persona ? "\nIs chat mein tumhara persona: " + c.persona : "") +
       (c.summary ? "\nPurani baaton ka saar:\n" + c.summary : "");
   };
@@ -65,8 +53,6 @@
     c.summary = summary.slice(-900);
     save();
   }
-
-  const REMEMBER = /\bremember\b|\byaad\s+(?:rakh(?:na|o|ana|lo|na\s+ki)?|rakho)\b/i;
 
   // Drive chuni ho to har chat ka folder: AIRA/my memory/<chat>/
   const onDrive = function () {
@@ -155,12 +141,6 @@
     c.msgs.push({ r: "u", t: user.textContent }, { r: "a", t: reply.innerText, x: row.airaData });
     // Jagah bachane ke liye photos sirf haal ke messages mein
     c.msgs.slice(0, -10).forEach(function (m) { delete m.x; });
-    if (REMEMBER.test(user.textContent)) {
-      const fact = extractFact(user.textContent);
-      if (fact && !(c.facts || []).includes(fact)) {
-        c.facts = (c.facts || []).concat(fact).slice(-30);
-      }
-    }
     c.updated = Date.now();
     save();
     const name = data.active;
@@ -235,19 +215,16 @@
 
   window.AiraAce = {
     system: system,
+    refresh: reset,
     recent: recent,
     show: function (visible) { chip.hidden = !visible; },
     // Gemma ke liye: chat badalne ke baad pehle sawal ke saath context
     // Pakki yaad (facts) har sawal ke saath model ko di jayegi
     prompt: function (value) {
-      const hasFacts = (chat().facts || []).length > 0;
-      if (!fresh) {
-        return hasFacts ? system() + "\n\nUser ka sawal: " + value + "\n(Jawab MEMORY se do agar related ho.)" : value;
-      }
+      if (!fresh) return value;
       fresh = false;
       const past = recent().slice(-4).map(function (m) { return m.role + ": " + cut(m.content, 300); }).join("\n");
-      const context = system() + (past ? "\nHaal ki baatein:\n" + past : "");
-      return context ? context + "\n\nUser ka sawal: " + value + (hasFacts ? "\n(Jawab MEMORY se do agar related ho.)" : "") : value;
+      return system() + (past ? "\nHaal ki baatein:\n" + past : "") + "\n\nUser: " + value;
     }
   };
 })();

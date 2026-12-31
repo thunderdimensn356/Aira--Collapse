@@ -276,13 +276,14 @@
   }
 
   // Thumbnail na khule to native se lao; wo bhi fail ho to card hata do
-  function renderImages(responseTarget, images) {
+  function renderImages(responseTarget, images, spare) {
     const row = responseTarget.closest(".ai-message");
     if (!row || !images || !images.length) return;
     row.airaData = Object.assign(row.airaData || {}, { images: images });
-    const grid = el("div", "aira-images");
+    const grid = el("div", "aira-images" + (images.length === 1 ? " one" : ""));
+    const extra = (spare || []).slice();
 
-    images.forEach(function (img) {
+    images.forEach(function add(img, at, list, old) {
       const src = safeURL(img.thumbnail || img.url);
       if (!src) return;
       const card = el("figure");
@@ -291,6 +292,12 @@
       thumb.alt = img.title;
       thumb.referrerPolicy = "no-referrer";
       const failed = function (why) {
+        const next = extra.shift();
+        if (next) {
+          // History mein bhi wahi photo rahe jo dikhi
+          row.airaData.images = row.airaData.images.map(function (i) { return i === img ? next : i; });
+          return add(next, at, list, card);
+        }
         const note = el("div", "aira-noimg", "Photo load nahi hui" + (why ? " (" + why + ")" : ""));
         thumb.replaceWith(note);
         note.onclick = function () { openLink(img.url); };
@@ -310,7 +317,8 @@
       const caption = el("figcaption");
       caption.append(el("span", "", img.title), linkTo(img.page, host(img.page)));
       card.append(thumb, caption);
-      grid.appendChild(card);
+      if (old) old.replaceWith(card);
+      else grid.appendChild(card);
     });
     row.appendChild(grid);
   }

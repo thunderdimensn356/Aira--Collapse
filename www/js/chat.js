@@ -440,6 +440,14 @@
         return true;
       }
 
+      const memory = window.AiraMemory && window.AiraMemory.command(value);
+      if (memory) {
+        if (window.AiraAce) window.AiraAce.refresh();
+        typing.remove();
+        await typeText(addAIMessage(), memory);
+        return true;
+      }
+
       if (/^(search|web) test$/i.test(value)) {
         say("TESTING");
         const report = await web.selfTest();
@@ -498,7 +506,7 @@
         target = addAIMessage();
         target.textContent = (data.images.length ? "Images: " : "Links: ") + data.query;
       }
-      window.AiraFormatter.renderImages(target, data.images);
+      window.AiraFormatter.renderImages(target, data.images, data.spare);
       window.AiraFormatter.renderSources(target, data.results, data.linksOnly ? 8 : 4);
       const actions = [["ZIP banao", command("zip banao")], ["File save", command("file banao")]];
       actions.push(["Google par dekho", function () {
@@ -537,6 +545,8 @@
       input.value = "";
 
       const typing = addTyping();
+      // Nayi yaad aayi to model ko taaza context do
+      if (window.AiraMemory && window.AiraMemory.capture(value) && window.AiraAce) window.AiraAce.refresh();
       recent.push(value);
       if (recent.length > 3) recent.shift();
 

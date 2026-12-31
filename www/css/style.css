@@ -285,3 +285,4 @@ button { font: inherit; }
 @keyframes airaCore { 0%, 100% { transform: scale(.75); } 50% { transform: scale(1.1); } }
 @keyframes airaRipple { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.15); opacity: 0; } }
 @keyframes airaOrbit { from { transform: rotate(0) translateX(14px); } to { transform: rotate(360deg) translateX(14px); } }
+.aira-images.one { grid-template-columns: 1fr; }

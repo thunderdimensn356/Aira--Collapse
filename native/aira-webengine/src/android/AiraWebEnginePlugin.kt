@@ -152,6 +152,10 @@ class AiraWebEnginePlugin : CordovaPlugin() {
                 put(MediaStore.Downloads.MIME_TYPE, mime)
                 put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/AIRA")
             }
+            // Yaad wali file ek hi rahe, har baar nayi copy nahi
+            if (name == "aira-memory.txt") {
+                resolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaStore.Downloads.DISPLAY_NAME}=?", arrayOf(name))
+            }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw Exception("File nahi ban payi.")
             resolver.openOutputStream(uri)?.use { it.write(data) } ?: throw Exception("File likh nahi payi.")
