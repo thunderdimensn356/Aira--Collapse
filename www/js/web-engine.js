@@ -97,8 +97,13 @@
     return { title: clean(title) || "Image", url: image, thumbnail: thumb, page: webUrl(page) || image, type: "image" };
   }
 
+  function subject(q) {
+    return q.replace(/\b(diagrams?|structure|chart|formula|labell?ed|images?|photos?)\b/gi, " ").replace(/\s+/g, " ").trim() || q;
+  }
+
   // Wikipedia article ki main photo: sabse bharosemand
   async function wikiImages(q) {
+    q = subject(q); // "cyclopentane diagram" -> "cyclopentane"
     const data = JSON.parse((await get("https://en.wikipedia.org/w/api.php?action=query&format=json&generator=search&gsrlimit=8&prop=pageimages%7Cinfo&piprop=thumbnail%7Coriginal&pithumbsize=500&inprop=url&gsrsearch=" + enc(q))).body);
     return Object.values((data.query && data.query.pages) || {}).sort(function (a, b) { return a.index - b.index; }).map(function (p) {
       return p.thumbnail ? picture(p.title, (p.original || p.thumbnail).source, p.thumbnail.source, p.fullurl) : null;
@@ -128,16 +133,17 @@
       return data.results.map(function (r) { return picture(r.title, r.image, r.thumbnail, r.url); }).filter(Boolean);
     },
     commons: async function (q) {
-      const data = JSON.parse((await get("https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=400&gsrsearch=" + enc(q + " filetype:bitmap"))).body);
+      const data = JSON.parse((await get("https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url&iiurlwidth=400&gsrsearch=" + enc(subject(q) + " filetype:bitmap|drawing"))).body);
       return Object.values((data.query && data.query.pages) || {}).sort(function (a, b) { return a.index - b.index; }).map(function (p) {
         const i = p.imageinfo && p.imageinfo[0];
-        return i ? picture(p.title.replace(/^File:|\.\w+$/g, ""), i.url, i.thumburl, i.descriptionurl) : null;
+        // SVG drawing ki jagah uski PNG copy
+        return i ? picture(p.title.replace(/^File:|\.\w+$/g, ""), /\.svg$/i.test(i.url) ? i.thumburl : i.url, i.thumburl, i.descriptionurl) : null;
       }).filter(Boolean);
     }
   };
 
   // ---------------- relevance ----------------
-  const NOISE = new Set("the and for with from what who how image images photo photos pic pics hd latest current today new pdf anime cartoon wallpaper movie".split(" "));
+  const NOISE = new Set("the and for with from what who how image images photo photos pic pics hd latest current today new pdf anime cartoon wallpaper movie diagram diagrams structure chart formula labelled labeled".split(" "));
 
   // Aksar galat likhe jane wale naam
   const SPELL = [[/\bd(?:oe|o|e|i|u)r[aeiouy]{0,2}m[aou]n\b|डोरेमोन|डोरेमॉन/gi, "Doraemon"], [/\bshin ?chan\b/gi, "Shin-chan"],
@@ -227,7 +233,7 @@
   }
 
   // ---------------- intent ----------------
-  const IMAGE_WORD = /\b(images?|photos?|pics?|pictures?|wallpapers?|tasveer(?:ein)?)\b|फोटो|तस्वीर/i;
+  const IMAGE_WORD = /\b(diagrams?|images?|photos?|pics?|pictures?|wallpapers?|tasveer(?:ein)?)\b|फोटो|तस्वीर/i;
   const ASK_WORD = /\b(?:images?|photos?|pics?|pictures?)\s+(?:do|de|dedo|de do|dena)\b|\b(?:latest|anime)\b|\b(dikha\w*|dikhao|show|search|find|chahiye|chaiye|bhejo|dhundh?o|of)\b|\b(ki|ka|ke)\s+(\w+\s+)?(images?|photos?|pics?|tasveer)|दिखा/i;
   // Phone ke kaam (camera, gallery, apps) web search nahi hain
   const PHONE = /\b(screen ?shot|screen|camera|selfie|gallery|whatsapp|instagram|youtube|telegram|meri|mera|mere|my|bhejo to)\b/i;
@@ -319,7 +325,7 @@
     } catch (e) { return ""; }
   }
 
-  const NOT_NAME = /\b(ok|okay|okk|haan|han|ha|nahi|no|yes|hi|hello|hey|thanks|thank|bye|good|nice|accha|acha|achha|theek|thik|sahi|help|stop|ruko|torch|flashlight|on|off|open|close|band|chalu|kholo|call|volume|wifi|bluetooth|plugin|git|api|test|memory|yaad|kya|kyun|kaise|kaun|what|why|how|who|aur|more|continue|phir|karo|kar|do|hai|ho)\b/i;
+  const NOT_NAME = /\b(ok|okay|okk|haan|han|ha|nahi|no|yes|hi|hello|hey|thanks|thank|bye|good|nice|accha|acha|achha|theek|thik|sahi|help|stop|ruko|torch|flashlight|on|off|open|close|band|chalu|kholo|call|volume|wifi|bluetooth|plugin|git|api|test|memory|yaad|kya|kyun|kaise|kaun|what|why|how|who|aur|more|continue|phir|karo|kar|do|hai|ho|dikhao|dikha|show|search|diagram|batao|samjhao)\b/i;
 
   // "Meloni" jaisa sirf naam?
   function isBareName(q) {
@@ -347,7 +353,10 @@
       const count = imageCount(input);
       const search = /\b(latest|new|naya|nayi)\b/i.test(input) ? query + " " + new Date().getFullYear() : query;
       // Kuch extra rakho: koi photo na khule to uski jagah dusri
-      const found = await collect(IMAGES, search, count + 4, function () { return true; });
+      // Diagram ke liye Wikipedia aur Commons pehle, wahan asli drawings hain
+      const sources = /\b(diagram|structure|formula|chart)/i.test(query)
+        ? Object.assign({ wikipedia: IMAGES.wikipedia, commons: IMAGES.commons }, IMAGES) : IMAGES;
+      const found = await collect(sources, search, count + 4, function () { return true; });
       images = found.slice(0, count);
       spare = found.slice(count);
     }

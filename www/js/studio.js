@@ -100,9 +100,10 @@
           button("Style badlo", function () { open(idea); }));
         box.replaceChildren(img, bar);
       } catch (error) {
-        box.replaceChildren(el("p", "", "Photo nahi bani: " + error),
-          button("Dobara try karo", function () { box.remove(); generate(row, style, idea); }),
+        const bar = el("div", "aira-actions");
+        bar.append(button("Dobara try karo", function () { box.remove(); generate(row, style, idea); }),
           button("Studio kholo", function () { open(idea); }));
+        box.replaceChildren(el("p", "", "Photo nahi bani: " + error), bar);
       }
     })();
   }

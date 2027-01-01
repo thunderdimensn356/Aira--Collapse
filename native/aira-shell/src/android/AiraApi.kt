@@ -145,12 +145,14 @@ class AiraApi(context: Context) {
         val url = "https://api.cloudflare.com/client/v4/accounts/" + prefs.getString("cf.account", "") +
             "/ai/run/@cf/black-forest-labs/flux-1-schnell"
         val body = JSONObject().put("prompt", prompt.take(2048)).put("steps", 4)
-            .put("seed", (1..1000000).random())
         val (code, text) = request(url, key("cf"), body)
         if (code == 429) throw Exception("Aaj ki free limit khatam ya server busy. Thodi der ya kal try karo.")
         if (code == 401 || code == 403) throw Exception("Cloudflare token ya Account ID galat hai.")
         val image = if (code == 200) JSONObject(text).optJSONObject("result")?.optString("image") else null
-        if (image.isNullOrEmpty()) throw Exception("Cloudflare HTTP $code: " + text.take(160))
+        if (image.isNullOrEmpty()) {
+            val why = try { JSONObject(text).getJSONArray("errors").getJSONObject(0).getString("message") } catch (e: Exception) { text }
+            throw Exception("Cloudflare HTTP $code: " + why.take(160))
+        }
         return JSONObject().put("image", image)
     }
 
