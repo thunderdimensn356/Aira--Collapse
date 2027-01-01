@@ -459,7 +459,7 @@
         return true;
       }
 
-      const memory = window.AiraMemory && window.AiraMemory.command(value);
+      const memory = window.AiraMemory && (window.AiraMemory.command(value) || window.AiraMemory.teach(value));
       if (memory) {
         if (window.AiraAce) window.AiraAce.refresh();
         typing.remove();
@@ -622,6 +622,9 @@
         busy = false;
         send.disabled = false;
       };
+
+      // Sikhaye hue shabd lagao (screen par aapka apna message hi dikhta hai)
+      if (window.AiraMemory && !window.AiraMemory.command(value) && value.indexOf("=") === -1) value = window.AiraMemory.apply(value);
 
       // File / ZIP, "search test", link padhna aur web search
       try {

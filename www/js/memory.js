@@ -107,6 +107,44 @@
       : "";
   }
 
-  global.AiraMemory = { capture: capture, command: command, text: text, facts: function () { return data.facts.slice(); } };
+  // ---------- seekhna: "diagram = image" ----------
+  const W = "([\\p{L}\\p{M}\\p{N}]+(?: [\\p{L}\\p{M}\\p{N}]+){0,2}?)";
+  const LESSONS = [
+    new RegExp("^" + W + "\\s*=\\s*" + W + "$", "u"),
+    new RegExp("^(?:jab (?:main|mai|mein) )?" + W + " (?:bolu[mn]?|likhu[mn]?|kahu[mn]?) (?:to|toh) (?:uska matlab )?" + W + " (?:samajh\\w*|samjh\\w*|samaj\\w*)(?: lena)?$", "iu"),
+    new RegExp("^" + W + " (?:ka matlab|matlab|means) " + W + "(?: (?:hai|hota hai|samjho|samajhna))?$", "iu")
+  ];
+  // Ye shabd hon to asli shabd hatao mat, saath mein jodo
+  const ACTION = /^(image|images|photo|photos|pic|search|link|links|file|zip)$/i;
+
+  function teach(text) {
+    const clean = text.trim().replace(/[.!]+$/, "");
+    for (const pattern of LESSONS) {
+      const m = clean.match(pattern);
+      if (!m) continue;
+      const from = m[1].toLowerCase(), to = m[2].toLowerCase();
+      // "iska matlab kya hai" sawal hai, sabak nahi
+      if (from === to || /^(iska|uska|is|us|ye|yeh|wo|woh|kya)\b/.test(from) || /^(kya|kuch|nahi)\b/.test(to)) return null;
+      data.facts = data.facts.filter(function (f) { return f.toLowerCase().indexOf(from + " = ") !== 0; });
+      push(from + " = " + to);
+      changed();
+      return "Samajh gayi: " + from + " = " + to + ". Aage se yahi maanungi.";
+    }
+    return null;
+  }
+
+  function apply(text) {
+    return data.facts.reduce(function (out, fact) {
+      const m = fact.match(/^(.+?) = (.+)$/);
+      if (!m) return out;
+      const from = m[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const word = new RegExp("(^|\\s)(" + from + ")(?=\\s|$|[?!.,])", "giu");
+      return out.replace(word, function (all, gap, found) {
+        return gap + (ACTION.test(m[2]) ? found + " " + m[2] : m[2]);
+      });
+    }, text);
+  }
+
+  global.AiraMemory = { teach: teach, apply: apply, capture: capture, command: command, text: text, facts: function () { return data.facts.slice(); } };
   document.addEventListener("deviceready", function () { sync(false); }, false);
 })(window);
