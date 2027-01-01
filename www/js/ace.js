@@ -17,11 +17,12 @@
   };
   const cut = function (text, n) { return text.length > n ? text.slice(0, n) + "…" : text; };
   const TONE = "Tum AIRA ho, user ki dost. Seedhi aur natural baat karo. Spelling galat ho to bhi matlab samjho. Sawal ko jitni detail chahiye utni poori do, adhoora mat chhodo. Formal shabd, lambi bhoomika aur 'how can I assist you' mat bolo. User kuch yaad rakhne ko kahe to ek chhoti si haan kaafi hai.";
-  const system = function () {
+  const FOLLOW = /\b(iska|isko|isme|iske|uska|usko|usme|uske|ye|yeh|wo|woh|aur|phir|upar|pichh?la|pehle|it|its|this|that|these|those|more|continue|why|kyun|kyu|example|matlab)\b/i;
+  const system = function (follow) {
     const c = chat();
     return "\n" + TONE + (window.AiraMemory ? window.AiraMemory.text() : "") +
       (c.persona ? "\nIs chat mein tumhara persona: " + c.persona : "") +
-      (c.summary ? "\nPurani baaton ka saar:\n" + c.summary : "");
+      (follow !== false && c.summary ? "\nPurani baaton ka saar:\n" + c.summary : "");
   };
   const recent = function () {
     return chat().msgs.slice(-8).map(function (m) {
@@ -217,15 +218,19 @@
   window.AiraAce = {
     system: system,
     refresh: reset,
+    hasHistory: function () { return chat().msgs.length > 0; },
     recent: recent,
     show: function (visible) { chip.hidden = !visible; },
     // Gemma ke liye: chat badalne ke baad pehle sawal ke saath context
     // Pakki yaad (facts) har sawal ke saath model ko di jayegi
+    // Har message nayi baat hai; pichhli baat sirf tab jab sawal uske baare mein ho
     prompt: function (value) {
-      if (!fresh) return value;
-      fresh = false;
-      const past = recent().slice(-4).map(function (m) { return m.role + ": " + cut(m.content, 300); }).join("\n");
-      return system() + (past ? "\nHaal ki baatein:\n" + past : "") + "\n\nAb neeche wale message ka jawab khud do. Use dohrao mat, chat aage mat likho.\n" + value;
+      const follow = value.length < 90 && FOLLOW.test(value);
+      const past = follow ? recent().slice(-2).map(function (m) {
+        return (m.role === "user" ? "User ne poochha tha: " : "Tumne bataya tha: ") + cut(m.content, 400);
+      }).join("\n") : "";
+      return system(follow) + (past ? "\n" + past : "") +
+        "\n\nSirf is naye message ka jawab do. Purane sawal mat dohrao.\n" + value;
     }
   };
 })();

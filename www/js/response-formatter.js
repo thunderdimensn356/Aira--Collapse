@@ -202,21 +202,31 @@
 
   function createStream(target) {
     let finished = false;
+    let raw = "";
+    let timer = null;
+    const draw = function () {
+      clearTimeout(timer);
+      timer = null;
+      renderMarkdown(target, raw);
+    };
 
     return {
       append(chunk) {
         if (finished) return;
-
-        target.appendChild(
-          document.createTextNode(String(chunk))
-        );
+        raw += String(chunk);
+        // Har shabd par nahi, thodi-thodi der mein (phone garam na ho)
+        if (!timer) timer = setTimeout(draw, 120);
       },
 
       finish() {
         if (finished) return;
         finished = true;
+        draw();
+      },
 
-        renderMarkdown(target, target.textContent);
+      cancel() {
+        finished = true;
+        clearTimeout(timer);
       }
     };
   }

@@ -188,7 +188,12 @@
       return -1;
     }
 
-    function generateResponse(prompt, target, typing, activity) {
+    async function generateResponse(prompt, target, typing, activity) {
+      // Model ki apni yaad saaf karo, warna pichhle jawab dohrata hai
+      await new Promise(function (done) {
+        if (window.AiraLiteRTLM && window.AiraLiteRTLM.reset) window.AiraLiteRTLM.reset(done, done);
+        else done();
+      });
       return new Promise((resolve, reject) => {
         let completed = false;
         let repetitionStopped = false;
@@ -201,7 +206,7 @@
           : null;
 
         function clearResponse() {
-          if (stream) stream.finish();
+          if (stream) stream.cancel();
           target.textContent = "";
         }
 
@@ -782,6 +787,7 @@
     }
 
     async function greet() {
+      if ((window.AiraAce && window.AiraAce.hasHistory()) || document.querySelector(".user-message")) return;
       const response = addAIMessage();
       await typeText(response, GREETING);
     }
