@@ -121,7 +121,8 @@
   // AIRA Signal: har jawab ek green signal line par chalta hai
   function renderMarkdown(target, source) {
     source = String(source || "").replace(/^\s*(assistant|aira)\s*:\s*/i, "");
-    const lines = source.replace(/\r/g, "").split("\n");
+    // Line ke beech wala ``` alag line par lao, warna box ulta ban jata hai
+    const lines = source.replace(/\r/g, "").replace(/([^\n` \t])[ \t]*```/g, "$1\n```").split("\n");
     target.replaceChildren();
     target.airaSource = String(source || "");
     const root = node("div", "sig");

@@ -16,7 +16,6 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
-import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 
@@ -271,15 +270,8 @@ class AiraLiteRTLMPlugin : CordovaPlugin() {
     }
 
     private fun createConversation(activeEngine: Engine): Conversation {
-        return activeEngine.createConversation(
-            ConversationConfig(
-                systemInstruction = Contents.of(
-                    "You are AIRA, a helpful AI assistant. " +
-                    "Understand what the user means even with spelling mistakes. " +
-                    "Give complete, accurate answers with as much detail as the question needs."
-                )
-            )
-        )
+        // System instruction nahi: Gemma use sawal samajh kar "Okay, let's get started" bolta hai
+        return activeEngine.createConversation(ConversationConfig())
     }
 
     private fun cancelGeneration(callback: CallbackContext) {
