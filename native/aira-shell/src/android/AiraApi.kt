@@ -100,12 +100,13 @@ class AiraApi(context: Context) {
         cooling.clear()
     }
 
-    private fun request(url: String, key: String, body: JSONObject?): Pair<Int, String> {
+    private fun request(url: String, key: String, body: JSONObject?, gemini: Boolean = false): Pair<Int, String> {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 15000
-            connection.readTimeout = 60000
-            connection.setRequestProperty("Authorization", "Bearer $key")
+            connection.readTimeout = if (gemini) 150000 else 60000
+            if (gemini) connection.setRequestProperty("x-goog-api-key", key)
+            else connection.setRequestProperty("Authorization", "Bearer $key")
             if (body != null) {
                 connection.doOutput = true
                 connection.setRequestProperty("Content-Type", "application/json")
@@ -127,6 +128,68 @@ class AiraApi(context: Context) {
         val list = JSONObject(text).getJSONArray("data")
         return (0 until list.length())
             .joinToString("\n") { list.getJSONObject(it).getString("id").removePrefix("models/") }
+    }
+
+    // AIRA Studio: Cloudflare Workers AI. Token phone mein encrypted rehta hai
+    fun cfSave(account: String, token: String) {
+        if (!account.matches(Regex("[0-9a-fA-F]{32}"))) throw Exception("Account ID 32 akshar ka hota hai.")
+        if (token.length < 20) throw Exception("Token adhoora hai.")
+        prefs.edit().putString("cf.account", account).putString("cf.key", encrypt(token)).apply()
+    }
+
+    fun cfReady(): String =
+        if (key("cf").isNotEmpty() && !prefs.getString("cf.account", "").isNullOrEmpty()) "yes" else "no"
+
+    fun image(prompt: String): JSONObject {
+        if (cfReady() != "yes") throw Exception("Pehle AIRA Studio mein Cloudflare keys daalo.")
+        val url = "https://api.cloudflare.com/client/v4/accounts/" + prefs.getString("cf.account", "") +
+            "/ai/run/@cf/black-forest-labs/flux-1-schnell"
+        val body = JSONObject().put("prompt", prompt.take(2048)).put("steps", 4)
+            .put("seed", (1..1000000).random())
+        val (code, text) = request(url, key("cf"), body)
+        if (code == 429) throw Exception("Aaj ki free limit khatam ya server busy. Thodi der ya kal try karo.")
+        if (code == 401 || code == 403) throw Exception("Cloudflare token ya Account ID galat hai.")
+        val image = if (code == 200) JSONObject(text).optJSONObject("result")?.optString("image") else null
+        if (image.isNullOrEmpty()) throw Exception("Cloudflare HTTP $code: " + text.take(160))
+        return JSONObject().put("image", image)
+    }
+
+    // Photo / video sirf Gemini ke apne endpoint par
+    fun look(question: String, files: JSONArray): JSONObject {
+        val key = key("gemini")
+        if (key.isEmpty()) throw Exception("Gemini key save nahi hai. 'api' likh kar daalo.")
+        val parts = JSONArray()
+        for (i in 0 until files.length()) {
+            val f = files.getJSONObject(i)
+            parts.put(JSONObject().put("inline_data",
+                JSONObject().put("mime_type", f.getString("mime")).put("data", f.getString("data"))))
+        }
+        parts.put(JSONObject().put("text", question))
+        val body = JSONObject().put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", parts)))
+        val models = (prefs.getString("gemini.models", "") ?: "")
+            .split(",", "\n").map { it.trim().removePrefix("models/") }.filter { it.isNotEmpty() }
+        if (models.isEmpty()) throw Exception("Gemini ka model set nahi hai. 'api' likh kar chuno.")
+        val failures = mutableListOf<String>()
+        for (model in models) {
+            try {
+                val (code, text) = request(
+                    "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent", key, body, true)
+                if (code == 200) {
+                    val content = JSONObject(text).optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
+                    val out = content?.optJSONArray("parts")
+                    val answer = StringBuilder()
+                    for (i in 0 until (out?.length() ?: 0)) answer.append(out!!.getJSONObject(i).optString("text"))
+                    if (answer.isNotBlank()) return JSONObject().put("text", answer.toString()).put("model", "gemini/$model")
+                    failures.add("$model: khaali jawab")
+                    continue
+                }
+                failures.add("$model: HTTP $code")
+                if (code == 401 || code == 403) break
+            } catch (e: Exception) {
+                failures.add("$model: network error")
+            }
+        }
+        throw Exception(failures.joinToString("\n"))
     }
 
     fun chat(messages: JSONArray, forced: String? = null): JSONObject {

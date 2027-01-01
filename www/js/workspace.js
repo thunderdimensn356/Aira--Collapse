@@ -17,8 +17,9 @@
     ["area", "Area samjho", "Screen ka hissa chuno"],
     ["api", "API settings", "Models aur keys"],
     ["terminal", "Terminal", "Code likho aur chalao"],
-    ["image", "Image creator", "Google Colab"],
+    ["image", "AIRA Studio", "Photo banao"],
     ["ahk", "AUE", "AIRA Unified Environment"],
+    ["colab", "Colab", "Notebook kholo"],
     [null, "Voice studio", "Jaldi aayega"]
   ];
 
@@ -70,7 +71,7 @@
   function imageCreator() {
     let link = "";
     try { link = localStorage.getItem("airaColab") || ""; } catch (e) { /* link na ho to home */ }
-    sheet("Image creator", function (body, back) {
+    sheet("Colab", function (body, back) {
       const input = el("input", "ws-search");
       input.placeholder = "Apni Colab notebook ka link";
       input.value = link;
@@ -87,7 +88,8 @@
 
   function ownerAction(id) {
     used(id);
-    if (id === "image") imageCreator();
+    if (id === "image") window.AiraStudio.open();
+    if (id === "colab") imageCreator();
     if (id === "ahk") window.AiraAhk.open();
     if (id === "api") window.AiraApi.open();
     if (id === "terminal") document.querySelector("[data-view='Terminal']").click();

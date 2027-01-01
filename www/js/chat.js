@@ -439,6 +439,20 @@
       const status = typing.querySelector("small");
       const say = function (text) { if (status) status.textContent = "AIRA · " + text; };
 
+      const art = window.AiraStudio && window.AiraStudio.parse(value.replace(/:/g, " "));
+      if (art) {
+        typing.remove();
+        if (!art.idea) {
+          window.AiraStudio.open();
+          return true;
+        }
+        const target = addAIMessage();
+        target.textContent = "Bana rahi hoon: " + art.idea;
+        window.AiraStudio.generate(target.parentNode, art.style, art.idea);
+        scrollBottom();
+        return true;
+      }
+
       if (window.AiraAttachments && window.AiraAttachments.wantsAttachment(value)) {
         say("FILE BANA RAHI HOON");
         showFile(await window.AiraAttachments.handle(value, { research: lastResearch, answer: lastAnswer }), typing);
@@ -542,8 +556,41 @@
     const apiHistory = [];
 
     async function sendMessage() {
-      const value = input.value.trim();
-      if (!value || busy) return;
+      let value = input.value.trim();
+      const attached = window.AiraAttach ? window.AiraAttach.count() : 0;
+      if ((!value && !attached) || busy) return;
+
+      if (attached) {
+        busy = true;
+        send.disabled = true;
+        value = value || "Is mein kya hai? Samjhao.";
+        const media = window.AiraAttach.take();
+        addUserMessage(value);
+        input.value = "";
+        const strip = document.createElement("div");
+        strip.className = "user-media";
+        media.forEach(function (f) { strip.appendChild(window.AiraAttach.preview(f)); });
+        const rows = document.querySelectorAll(".user-message");
+        rows[rows.length - 1].after(strip);
+        const waiting = addTyping();
+        let text;
+        try {
+          const result = await window.AiraAttach.ask(window.AiraStyle.core + " Reply in simple English.\n\n" + value, media);
+          text = result.text;
+          lastAnswer = text;
+          lastResearch = null;
+          apiHistory.push({ role: "user", content: value + " (photo/video bheji thi)" }, { role: "assistant", content: text });
+        } catch (error) {
+          text = "Gemini se jawab nahi mila:\n" + String(error);
+        }
+        waiting.remove();
+        const target = addAIMessage();
+        window.AiraFormatter.renderMarkdown(target, text);
+        scrollBottom();
+        busy = false;
+        send.disabled = false;
+        return;
+      }
 
       // Built-in navigation command: open terminal
       if (/^open\s+terminal$/i.test(value)) {

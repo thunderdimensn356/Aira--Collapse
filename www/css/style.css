@@ -321,3 +321,24 @@ button { font: inherit; }
 .sig-code-bar button { background: none; border: 1px solid #2f5a45; border-radius: 10px; color: inherit; font: inherit; padding: 3px 10px; }
 .sig-code pre { margin: 0; padding: 12px; overflow-x: auto; white-space: pre; font-size: 12px; overflow-wrap: normal; }
 .sig-code code { background: none; padding: 0; color: inherit; }
+
+/* Attachments */
+#attach-btn { width: 30px; height: 30px; flex-shrink: 0; border: 1px solid #cfe9da; border-radius: 50%; background: #eefaf3; color: #12a150; font: 20px/1 sans-serif; padding: 0; }
+#attach-tray { display: flex; gap: 8px; margin: 0 16px; overflow-x: auto; }
+#attach-tray > div { position: relative; flex-shrink: 0; margin-bottom: 6px; }
+#attach-tray img, #attach-tray video { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid #cfe9da; }
+#attach-tray button { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: #000a; color: #fff; font-size: 11px; padding: 0; }
+.user-media { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 6px; width: 100%; }
+.user-media img, .user-media video { max-width: 60%; max-height: 200px; border-radius: 12px; }
+
+/* AIRA Studio */
+.studio-result { width: 100%; margin-top: 8px; }
+.studio-result > img { display: block; width: 100%; border-radius: 4px 18px 18px 18px; border: 2px solid #12a150; }
+.studio-result .typing-message .typing-dots { margin: 4px 0; }
+.ws-sheet .aira-actions { margin: 10px 0; }
+.aira-actions button.on { background: #12a150; border-color: #12a150; color: #fff; }
+.studio-mix { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.studio-mix[hidden] { display: none; }
+.studio-mix input { flex: 1; accent-color: #12a150; }
+.studio-go { display: block; width: 100%; margin: 12px 0; padding: 12px; border: 0; border-radius: 14px; background: #0f3d29; color: #fff; font: bold 15px sans-serif; }
+.ws-sheet textarea.ws-search, .ws-sheet input.ws-search { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
