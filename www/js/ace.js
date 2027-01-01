@@ -18,6 +18,7 @@
   const cut = function (text, n) { return text.length > n ? text.slice(0, n) + "…" : text; };
   const TONE = "Tum AIRA ho, user ki dost. Seedhi aur natural baat karo. Spelling galat ho to bhi matlab samjho. Sawal ko jitni detail chahiye utni poori do, adhoora mat chhodo. Formal shabd, lambi bhoomika aur 'how can I assist you' mat bolo. User kuch yaad rakhne ko kahe to ek chhoti si haan kaafi hai.";
   const FOLLOW = /\b(iska|isko|isme|iske|uska|usko|usme|uske|ye|yeh|wo|woh|aur|phir|upar|pichh?la|pehle|it|its|this|that|these|those|more|continue|why|kyun|kyu|example|matlab)\b/i;
+  const ABOUT_ME = /\b(my|me|mera|meri|mere|mujhe|main|mai|naam|name|birthday|yaad|remember|favou?rite|pasand)\b/i;
   const system = function (follow) {
     const c = chat();
     return "\n" + TONE + (window.AiraMemory ? window.AiraMemory.text() : "") +
@@ -223,14 +224,18 @@
     show: function (visible) { chip.hidden = !visible; },
     // Gemma ke liye: chat badalne ke baad pehle sawal ke saath context
     // Pakki yaad (facts) har sawal ke saath model ko di jayegi
-    // Har message nayi baat hai; pichhli baat sirf tab jab sawal uske baare mein ho
+    // Chhota model instructions ka hi jawab dene lagta hai, isliye sirf sawal bhejo.
+    // Saath mein kuch tabhi, jab sawal ko uski zarurat ho
     prompt: function (value) {
-      const follow = value.length < 90 && FOLLOW.test(value);
-      const past = follow ? recent().slice(-2).map(function (m) {
-        return (m.role === "user" ? "User ne poochha tha: " : "Tumne bataya tha: ") + cut(m.content, 400);
-      }).join("\n") : "";
-      return system(follow) + (past ? "\n" + past : "") +
-        "\n\nSirf is naye message ka jawab do. Purane sawal mat dohrao.\n" + value;
+      const extra = [];
+      const facts = window.AiraMemory ? window.AiraMemory.facts().filter(function (f) { return f.indexOf(" = ") === -1; }) : [];
+      if (facts.length && ABOUT_ME.test(value)) extra.push("About the user: " + facts.slice(-10).join("; "));
+      if (chat().persona) extra.push("Act as: " + chat().persona);
+      if (value.length < 90 && FOLLOW.test(value)) {
+        const past = recent().slice(-2);
+        if (past.length) extra.push("Earlier question: " + cut(past[0].content, 200) + "\nEarlier answer: " + cut(past[past.length - 1].content, 400));
+      }
+      return extra.length ? extra.join("\n") + "\n\n" + value : value;
     }
   };
 })();

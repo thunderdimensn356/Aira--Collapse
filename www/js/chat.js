@@ -731,9 +731,10 @@
         await initializeModel();
 
         let modelPrompt = window.AiraAce ? window.AiraAce.prompt(value) : value;
-        // Chhote model ko sirf is sawal ka andaaz batao
-        const style = window.AiraStyle.pick(value);
-        if (style.name !== "direct") modelPrompt = "[Answer style, do not mention it: " + style.hint + "]\n" + modelPrompt;
+        // Sirf steps wale sawal par ek chhoti line, sawal ke baad
+        if (/\b(steps?|install|setup|commands?)\b/i.test(value)) {
+          modelPrompt += "\n\nAnswer in numbered steps. Put each command in a ```bash code block.";
+        }
 
         const aboutPlugin = /plugin/i.test(value) && window.AiraShell;
         if (aboutPlugin) {

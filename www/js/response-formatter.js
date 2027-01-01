@@ -161,6 +161,13 @@
         continue;
       }
 
+      const single = line.trim().match(/^`([^`]+)`$/) || line.trim().match(/^\$\s+(.+)$/);
+      if (single) {
+        root.appendChild(codeCard("command", single[1]));
+        i++;
+        continue;
+      }
+
       const heading = line.match(/^(#{1,4})\s+(.+)$/);
       if (heading) {
         const h = node("h3", "sig-head", heading[2].replace(/^\d+[.)]\s*/, "").replace(/\*\*/g, ""));
