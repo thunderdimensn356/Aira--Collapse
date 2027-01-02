@@ -15,6 +15,7 @@
     let initialized = false;
     let lastResearch = null; // last web research result (for zip/file attach)
     let lastAnswer = "";
+    let unverified = false; // web par nahi mila, model apne se bol raha hai
 
     function scrollBottom() {
       messages.scrollTop = messages.scrollHeight;
@@ -458,44 +459,38 @@
     }
 
     async function showKnowledge(value, info, typing) {
-      let target;
-      if (info.choices) {
-        typing.remove();
-        target = addAIMessage();
-        const text = "\"" + info.name + "\" ke kai matlab hain. Aap kiski baat kar rahe hain?\n\n" +
-          info.choices.map(function (x) { return "- **" + x.title + "**" + (x.about ? ": " + x.about : ""); }).join("\n");
-        window.AiraFormatter.renderMarkdown(target, text);
-        window.AiraFormatter.renderActions(target, info.choices.map(function (x) {
-          return [x.title, command(x.title + " ke baare mein batao")];
-        }));
-        lastAnswer = text;
-        scrollBottom();
-        return;
-      }
-
       const sources = info.pages.map(function (p) { return { title: p.title, url: p.url, snippet: window.AiraKnow.short(p.text, 500) }; });
-      let answer = "";
-      if (window.AiraKnow.direct(value)) {
-        // "kaun / kya hai": source ki baat seedhi, chhota model use bigaad deta hai
-        typing.remove();
-        target = addAIMessage();
-        answer = "## " + info.pages[0].title + "\n" + window.AiraKnow.short(info.pages[0].text, 900);
-        window.AiraFormatter.renderMarkdown(target, answer);
-      } else {
+      const facts = "## " + info.pages[0].title + "\n" + window.AiraKnow.short(info.pages[0].text, 900);
+      let target, answer = "";
+      // Chhota model facts badal deta hai: uske saath source ki baat seedhi dikhao.
+      // API (Gemini) ho aur why/how sawal ho to wo notes se samjhaye
+      if (!window.AiraKnow.direct(value) && window.AiraApi && await window.AiraApi.enabled()) {
         target = addAIMessage();
         try {
           answer = await answerFrom(window.AiraResearch.buildPrompt(value, { results: sources }), target, typing);
         } catch (e) {
           typing.remove();
         }
-        if (!answer) {
-          answer = "## " + info.pages[0].title + "\n" + window.AiraKnow.short(info.pages[0].text, 900);
-          window.AiraFormatter.renderMarkdown(target, answer);
-        }
+      } else {
+        typing.remove();
+        target = addAIMessage();
+      }
+      if (!answer) {
+        answer = facts;
+        window.AiraFormatter.renderMarkdown(target, answer);
       }
       lastAnswer = answer;
       lastResearch = { query: info.name, answer: answer, results: sources, images: [] };
       window.AiraFormatter.renderSources(target, sources, 3);
+      if (info.others.length) {
+        window.AiraFormatter.renderActions(target, info.others.map(function (title) {
+          const send = command(title + " ke baare mein batao");
+          return [title, function () {
+            window.AiraKnow.choose(info.name, title);
+            send();
+          }];
+        }));
+      }
       scrollBottom();
     }
 
@@ -596,6 +591,7 @@
           return true;
         }
         say("SOCH RAHI HOON");
+        unverified = true;
       }
 
       if (!web.requiresWeb(value) || /plugin/i.test(value)) return false;
@@ -716,6 +712,7 @@
       // Sikhaye hue shabd lagao (screen par aapka apna message hi dikhta hai)
       if (window.AiraMemory && !window.AiraMemory.command(value) && value.indexOf("=") === -1) value = window.AiraMemory.apply(value);
 
+      unverified = false;
       // File / ZIP, "search test", link padhna aur web search
       try {
         if (await webCommands(value, typing)) return done();
@@ -852,6 +849,12 @@
             busy = false;
             send.disabled = false;
             return;
+          }
+          if (unverified) {
+            const note = document.createElement("div");
+            note.className = "aira-unverified";
+            note.textContent = "⚠️ Web par is ki jaankari nahi mili. Ye jawab pakka nahi hai.";
+            response.parentNode.appendChild(note);
           }
           lastAnswer = response.airaSource || response.innerText;
           lastResearch = null;

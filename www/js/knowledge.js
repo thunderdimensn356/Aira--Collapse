@@ -30,21 +30,37 @@
   };
   const link = function (title) { return "https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")); };
 
-  // { choices } = kai matlab; { pages } = jaankari; null = kuch nahi mila
-  async function lookup(text) {
+  // { pages, others } = jaankari aur doosre matlab; null = kuch nahi mila
+  function picks() {
+    try { return JSON.parse(localStorage.getItem("airaPicks")) || {}; } catch (e) { return {}; }
+  }
+  function picked(name) { return picks()[name.toLowerCase()] || ""; }
+  function choose(name, title) {
+    const all = picks();
+    all[name.toLowerCase()] = title;
+    try { localStorage.setItem("airaPicks", JSON.stringify(all)); } catch (e) { /* jaruri nahi */ }
+  }
+
+  async function lookup(text, exactOnly) {
     const name = subject(text);
     const words = name.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(function (w) { return w.length > 2; });
     const search = "generator=search&gsrlimit=10&gsrsearch=" + encodeURIComponent(name);
 
-    if (name.split(" ").length === 1) {
+    // Pehle kabhi chuna tha to wahi
+    const saved = picked(name);
+    if (saved && saved.toLowerCase() !== name.toLowerCase()) {
+      const again = await lookup(saved + " ke baare mein batao", true);
+      // Purani pasand na mile to normal search
+      if (again) return again;
+    }
+
+    let others = [];
+    if (!exactOnly && name.split(" ").length === 1) {
       const exact = pages(await json("prop=pageprops&titles=" + encodeURIComponent(name.charAt(0).toUpperCase() + name.slice(1))))[0];
       if (exact && exact.pageprops && "disambiguation" in exact.pageprops) {
-        const list = pages(await json(search + "&prop=description|pageprops")).filter(function (p) {
+        others = pages(await json(search + "&prop=description|pageprops")).filter(function (p) {
           return !(p.pageprops && "disambiguation" in p.pageprops) && p.title.toLowerCase().indexOf(name.toLowerCase()) !== -1;
-        }).slice(0, 5);
-        if (list.length > 1) {
-          return { name: name, choices: list.map(function (p) { return { title: p.title, about: p.description || "" }; }) };
-        }
+        }).slice(0, 5).map(function (p) { return p.title; });
       }
     }
 
@@ -55,9 +71,16 @@
         return p.extract && !(p.pageprops && "disambiguation" in p.pageprops) &&
           words.filter(function (w) { return hay.indexOf(w) !== -1; }).length >= Math.ceil(words.length / 2);
       });
-    return found.length ? { name: name, pages: found.slice(0, 3).map(function (p) {
-      return { title: p.title, text: p.extract.trim(), url: link(p.title) };
-    }) } : null;
+    if (!found.length) return null;
+    // Kai matlab hon to pehla wala do, baaki button mein
+    if (others.length) {
+      found.sort(function (a, b) {
+        const x = others.indexOf(a.title), y = others.indexOf(b.title);
+        return (x < 0 ? 99 : x) - (y < 0 ? 99 : y);
+      });
+    }
+    return { name: name, others: others.filter(function (t) { return t !== found[0].title; }).slice(0, 4),
+      pages: found.slice(0, 3).map(function (p) { return { title: p.title, text: p.extract.trim(), url: link(p.title) }; }) };
   }
 
   // Poore vaakya tak kaato
@@ -67,5 +90,5 @@
     return cut.slice(0, cut.lastIndexOf(". ") + 1) || cut;
   }
 
-  window.AiraKnow = { wants: wants, subject: subject, lookup: lookup, short: short, direct: function (t) { return DIRECT.test(t); } };
+  window.AiraKnow = { choose: choose, wants: wants, subject: subject, lookup: lookup, short: short, direct: function (t) { return DIRECT.test(t); } };
 })();
