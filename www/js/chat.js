@@ -457,6 +457,48 @@
         "> Beech mein Y/n poochhe to y likh kar Enter dabayein.";
     }
 
+    async function showKnowledge(value, info, typing) {
+      let target;
+      if (info.choices) {
+        typing.remove();
+        target = addAIMessage();
+        const text = "\"" + info.name + "\" ke kai matlab hain. Aap kiski baat kar rahe hain?\n\n" +
+          info.choices.map(function (x) { return "- **" + x.title + "**" + (x.about ? ": " + x.about : ""); }).join("\n");
+        window.AiraFormatter.renderMarkdown(target, text);
+        window.AiraFormatter.renderActions(target, info.choices.map(function (x) {
+          return [x.title, command(x.title + " ke baare mein batao")];
+        }));
+        lastAnswer = text;
+        scrollBottom();
+        return;
+      }
+
+      const sources = info.pages.map(function (p) { return { title: p.title, url: p.url, snippet: window.AiraKnow.short(p.text, 500) }; });
+      let answer = "";
+      if (window.AiraKnow.direct(value)) {
+        // "kaun / kya hai": source ki baat seedhi, chhota model use bigaad deta hai
+        typing.remove();
+        target = addAIMessage();
+        answer = "## " + info.pages[0].title + "\n" + window.AiraKnow.short(info.pages[0].text, 900);
+        window.AiraFormatter.renderMarkdown(target, answer);
+      } else {
+        target = addAIMessage();
+        try {
+          answer = await answerFrom(window.AiraResearch.buildPrompt(value, { results: sources }), target, typing);
+        } catch (e) {
+          typing.remove();
+        }
+        if (!answer) {
+          answer = "## " + info.pages[0].title + "\n" + window.AiraKnow.short(info.pages[0].text, 900);
+          window.AiraFormatter.renderMarkdown(target, answer);
+        }
+      }
+      lastAnswer = answer;
+      lastResearch = { query: info.name, answer: answer, results: sources, images: [] };
+      window.AiraFormatter.renderSources(target, sources, 3);
+      scrollBottom();
+    }
+
     async function webCommands(value, typing) {
       const steps = termuxSteps(value);
       if (steps) {
@@ -542,6 +584,18 @@
       if (!web.requiresWeb(value) && web.isBareName(value)) {
         if (lastResearch && lastResearch.images.length) value += " ki photo dikhao";
         else if (await web.knownName(value)) value += " ki photo aur links dikhao";
+      }
+
+      // Jaankari wala sawal: pehle web dekho. Na mile to model khud jawab de
+      if (!web.requiresWeb(value) && window.AiraKnow && window.AiraKnow.wants(value)) {
+        say("WEB PAR DEKH RAHI HOON");
+        let info = null;
+        try { info = await window.AiraKnow.lookup(value); } catch (e) { console.warn("Lookup:", e); }
+        if (info) {
+          await showKnowledge(value, info, typing);
+          return true;
+        }
+        say("SOCH RAHI HOON");
       }
 
       if (!web.requiresWeb(value) || /plugin/i.test(value)) return false;
