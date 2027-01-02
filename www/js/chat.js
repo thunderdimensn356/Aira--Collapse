@@ -742,6 +742,23 @@
         return;
       }
 
+      // Tools ke command aur file wale seedhe rules
+      const tools = window.AiraTools;
+      const own = tools && (tools.command(value) || tools.match(value));
+      if (own) {
+        addUserMessage(value);
+        input.value = "";
+        busy = true;
+        send.disabled = true;
+        const result = await tools.run(own);
+        addAIMessage().textContent = result.text;
+        scrollBottom();
+        busy = false;
+        send.disabled = false;
+        if (result.listen) hearNext();
+        return;
+      }
+
       // Built-in navigation command: open terminal
       if (/^open\s+terminal$/i.test(value)) {
         input.value = "";
@@ -851,11 +868,17 @@
         apiHistory.push({ role: "user", content: value });
         while (apiHistory.length > 8) apiHistory.shift();
         let text;
+        let listen = false;
         try {
           const result = await window.AiraApi.chat(
-            [{ role: "system", content: window.AiraStyle.core + " Style for this message: " + window.AiraStyle.pick(value).hint + " Always reply in simple English, never in Hindi or Hinglish. Tum is phone par apps chala sakti ho. Agar user phone par koi kaam karne ko kahe to sirf [[KAAM]] likho, aur kuch nahi." + window.AiraAce.system() }].concat(window.AiraAce.recent(), [{ role: "user", content: value }]));
+            [{ role: "system", content: window.AiraStyle.core + " Style for this message: " + window.AiraStyle.pick(value).hint + " Always reply in simple English, never in Hindi or Hinglish. Tum is phone par apps chala sakti ho. Agar user phone par koi kaam karne ko kahe to sirf [[KAAM]] likho, aur kuch nahi." + window.AiraAce.system() + (window.AiraTools ? window.AiraTools.guide() : "") }].concat(window.AiraAce.recent(), [{ role: "user", content: value }]));
           text = result.text;
           if (text.indexOf("[[KAAM]]") !== -1) text = await window.AiraAgent.run(value);
+          else if (window.AiraTools) {
+            const used = await window.AiraTools.run(text);
+            text = used.text;
+            listen = used.listen;
+          }
           apiHistory.push({ role: "assistant", content: text });
           lastAnswer = text;
           lastResearch = null;
@@ -867,6 +890,7 @@
         await typeText(addAIMessage(), text);
         busy = false;
         send.disabled = false;
+        if (listen) hearNext();
         return;
       }
 
@@ -937,6 +961,15 @@
       busy = false;
       send.disabled = false;
       input.focus();
+    }
+
+    // Mic sirf tab, jab AIRA ne [[listen]] likha ho
+    function hearNext() {
+      window.AiraTools.hear().then(function (said) {
+        if (busy || input.value) return;
+        input.value = said;
+        sendMessage();
+      }, function (e) { addAIMessage().textContent = "Mic: " + e; scrollBottom(); });
     }
 
     async function greet() {

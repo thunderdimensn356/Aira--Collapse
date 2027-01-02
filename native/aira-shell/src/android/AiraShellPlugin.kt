@@ -293,6 +293,44 @@ class AiraShellPlugin : CordovaPlugin() {
             }
             return true
         }
+        if (action == "say") {
+            if (!Voice.ready(cordova.context)) callbackContext.error("Pehle 'voice install' likho.")
+            else Voice.speak(cordova.context, args.getString(0)) { callbackContext.success() }
+            return true
+        }
+        if (action == "hear") {
+            if (!cordova.hasPermission(Manifest.permission.RECORD_AUDIO)) {
+                cordova.requestPermission(this, 13, Manifest.permission.RECORD_AUDIO)
+                callbackContext.error("Mic allow karke dobara bolo.")
+                return true
+            }
+            cordova.activity.runOnUiThread {
+                val speech = android.speech.SpeechRecognizer.createSpeechRecognizer(cordova.context)
+                speech.setRecognitionListener(object : android.speech.RecognitionListener {
+                    override fun onResults(results: android.os.Bundle?) {
+                        val said = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        speech.destroy()
+                        if (said.isNullOrBlank()) callbackContext.error("Kuch sunai nahi diya.")
+                        else callbackContext.success(said)
+                    }
+                    override fun onError(error: Int) {
+                        speech.destroy()
+                        callbackContext.error("Sun nahi paayi ($error).")
+                    }
+                    override fun onReadyForSpeech(params: android.os.Bundle?) {}
+                    override fun onBeginningOfSpeech() {}
+                    override fun onRmsChanged(rmsdB: Float) {}
+                    override fun onBufferReceived(buffer: ByteArray?) {}
+                    override fun onEndOfSpeech() {}
+                    override fun onPartialResults(partial: android.os.Bundle?) {}
+                    override fun onEvent(type: Int, params: android.os.Bundle?) {}
+                })
+                speech.startListening(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+            }
+            return true
+        }
         if (action == "ballListen") {
             BallService.onHeard = { said ->
                 val result = PluginResult(PluginResult.Status.OK, said)
