@@ -130,11 +130,12 @@
 
     while (i < lines.length) {
       const line = lines[i];
-      if (!line.trim() || /^\s*([-*_])\1{2,}\s*$/.test(line)) { i++; continue; }
+      if (!line.trim() || /^\s*([-*_])\1{2,}\s*$|^\s*[-*•]\s*$/.test(line)) { i++; continue; }
 
-      const fence = line.trim().match(/^```\s*([\w+-]*)/);
+      const fence = line.trim().match(/^```[ \t]*([\w+-]*)[ \t]*(.*)$/);
       if (fence) {
-        const code = [];
+        // ``` wali line par likhi command bhi box mein aaye
+        const code = fence[2] ? [fence[2].replace(/`+$/, "")] : [];
         i++;
         while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
         i++;

@@ -436,7 +436,38 @@
       };
     }
 
+    // Chhota model Termux commands galat likhta hai, isliye ye jawab jaancha hua hai
+    const TERMUX = { git: ["git", "git --version"], python: ["python", "python --version"], node: ["nodejs", "node --version"],
+      nodejs: ["nodejs", "node --version"], php: ["php", "php --version"], ruby: ["ruby", "ruby --version"],
+      golang: ["golang", "go version"], rust: ["rust", "rustc --version"], clang: ["clang", "clang --version"],
+      openssh: ["openssh", "ssh -V"], wget: ["wget", "wget --version"], curl: ["curl", "curl --version"],
+      ffmpeg: ["ffmpeg", "ffmpeg -version"], nano: ["nano", "nano --version"], vim: ["vim", "vim --version"] };
+
+    function termuxSteps(text) {
+      const q = text.toLowerCase();
+      if (!/\btermux\b/.test(q) || !/\binstall\b/.test(q) || !/\b(steps?|how|kaise|tarika|command)\b/.test(q)) return "";
+      if (/\b(error|fail\w*|problem|nahi)\b/.test(q)) return "";
+      const names = Object.keys(TERMUX).filter(function (n) { return new RegExp("\\b" + n + "\\b").test(q); });
+      if (names.length !== 1) return "";
+      const pack = TERMUX[names[0]];
+      return "Termux mein " + names[0] + " install karne ke liye ye commands ek-ek karke chalayein.\n\n" +
+        "## Package list update karein\n```bash\npkg update\n```\n" +
+        "## Install karein\n```bash\npkg install " + pack[0] + "\n```\n" +
+        "## Check karein\n```bash\n" + pack[1] + "\n```\n" +
+        "> Beech mein Y/n poochhe to y likh kar Enter dabayein.";
+    }
+
     async function webCommands(value, typing) {
+      const steps = termuxSteps(value);
+      if (steps) {
+        typing.remove();
+        window.AiraFormatter.renderMarkdown(addAIMessage(), steps);
+        lastAnswer = steps;
+        lastResearch = null;
+        scrollBottom();
+        return true;
+      }
+
       const web = window.AiraResearch;
       const agent = window.AiraAgent;
       // Agent apne sawal ka jawab maang raha ho to beech mein mat aao
