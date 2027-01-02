@@ -512,6 +512,20 @@
       const status = typing.querySelector("small");
       const say = function (text) { if (status) status.textContent = "AIRA · " + text; };
 
+      const clip = window.AiraMotion && window.AiraMotion.parse(value);
+      if (clip) {
+        typing.remove();
+        if (!clip.idea) {
+          window.AiraStudio.open();
+          return true;
+        }
+        const target = addAIMessage();
+        target.textContent = "AIRA Motion: " + clip.idea;
+        window.AiraMotion.generate(target.parentNode, clip);
+        scrollBottom();
+        return true;
+      }
+
       const art = window.AiraStudio && window.AiraStudio.parse(value.replace(/:/g, " "));
       if (art) {
         typing.remove();

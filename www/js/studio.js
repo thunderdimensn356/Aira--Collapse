@@ -161,6 +161,14 @@
         const home = document.querySelector("[data-view='Home']");
         if (home) home.click();
         send(STYLES[chosen][0].toLowerCase() + " image banao: " + value);
+      }, "studio-go"), button("Video banao (AIRA Motion)", function () {
+        const value = text.value.replace(/\s+/g, " ").trim();
+        if (!value) return text.focus();
+        if (document.getElementById("send-btn").disabled) return alert("AIRA abhi jawab de rahi hai, ek pal ruko.");
+        back.remove();
+        const home = document.querySelector("[data-view='Home']");
+        if (home) home.click();
+        send(STYLES[chosen][0].toLowerCase() + " video banao: " + value);
       }, "studio-go"), button("Cloudflare keys badlo", function () { main.replaceChildren(); keys(main, draw); }));
     };
 
@@ -169,5 +177,7 @@
     }, function (e) { main.textContent = String(e); });
   }
 
-  window.AiraStudio = { open: open, parse: parse, generate: generate };
+  const look = function (style) { return style === "fusion" ? fusion(mix) : STYLES[style][1]; };
+
+  window.AiraStudio = { look: look, open: open, parse: parse, generate: generate };
 })();
