@@ -45,6 +45,7 @@ class AiraShellPlugin : CordovaPlugin() {
                         "apiConfig" -> callbackContext.success(api.config())
                         "apiSave" -> { api.save(args.getJSONObject(0)); callbackContext.success() }
                         "apiImage" -> callbackContext.success(api.image(args.getString(0)))
+                        "apiCfText" -> callbackContext.success(api.cfText(args.getString(0)))
                         "apiCfReady" -> callbackContext.success(api.cfReady())
                         "apiCfSave" -> { api.cfSave(args.getString(0), args.getString(1)); callbackContext.success() }
                         "apiLook" -> callbackContext.success(api.look(args.getString(0), args.getJSONArray(1)))

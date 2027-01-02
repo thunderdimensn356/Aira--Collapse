@@ -54,16 +54,27 @@
     return { style: found.length ? found[0][0] : "fusion", idea: idea };
   }
 
-  async function english(idea) {
-    // FLUX angrezi behtar samajhta hai
+  const RULE = "The idea may be written in Hindi or Hinglish (romanised Hindi), for example lomdi = fox, barf = snow, " +
+    "lal = red, sher = lion, ladka = boy. Keep exactly the subject, colours and place the user asked for.\n";
+
+  // Gemini (API mode) ya Cloudflare ka text model
+  async function ask(prompt) {
     try {
       if (window.AiraApi && await window.AiraApi.enabled()) {
-        const r = await window.AiraApi.chat([{ role: "user", content:
-          "Write this image idea as one short English image prompt. Reply with the prompt only.\n" + idea }]);
+        const r = await window.AiraApi.chat([{ role: "user", content: prompt }]);
         if (r.text && r.text.trim()) return r.text.trim();
       }
-    } catch (e) { /* jaisa likha waisa bhejo */ }
-    return idea;
+    } catch (e) { /* Cloudflare try karo */ }
+    const r = await call("apiCfText", [prompt]);
+    return String(r.text || "").trim();
+  }
+
+  // Bina translate kiye mat bhejo: galat photo banti hai aur quota jata hai
+  async function english(idea) {
+    const line = (await ask(RULE + "Translate this image idea into one short English image prompt. Reply with the prompt only.\n" + idea))
+      .split("\n")[0].replace(/^["'\s]+|["'\s]+$/g, "");
+    if (!line) throw "Idea English mein nahi badal payi. English mein likh kar try karo.";
+    return line;
   }
 
   function send(text) {
@@ -85,11 +96,12 @@
     (async function () {
       try {
         const look = style === "fusion" ? fusion(level) : STYLES[style][1];
-        const prompt = (await english(idea)).slice(0, 1600) + ", " + look;
+        const clear = await english(idea);
+        const prompt = clear.slice(0, 1600) + ", " + look;
         const result = await call("apiImage", [prompt]);
         const img = el("img");
         img.src = "data:image/jpeg;base64," + result.image;
-        img.alt = idea;
+        img.alt = clear;
         const bar = el("div", "aira-actions");
         const save = button("Save", function () {
           window.AiraWeb.saveFile("aira-studio-" + Date.now() + ".jpg", result.image, "image/jpeg",
@@ -179,5 +191,5 @@
 
   const look = function (style) { return style === "fusion" ? fusion(mix) : STYLES[style][1]; };
 
-  window.AiraStudio = { look: look, open: open, parse: parse, generate: generate };
+  window.AiraStudio = { ask: ask, RULE: RULE, look: look, open: open, parse: parse, generate: generate };
 })();

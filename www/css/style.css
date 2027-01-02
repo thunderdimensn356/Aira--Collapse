@@ -344,3 +344,4 @@ button { font: inherit; }
 .ws-sheet textarea.ws-search, .ws-sheet input.ws-search { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
 .aira-unverified { margin-top: 8px; font: 12px sans-serif; color: #9a6700; }
 .studio-result > video { display: block; width: 100%; max-height: 70vh; background: #000; border: 2px solid #12a150; border-radius: 4px 18px 18px 18px; }
+.studio-plan { font: 12px sans-serif; color: #567064; }

@@ -40,17 +40,15 @@
   }
 
   async function scenes(idea) {
-    try {
-      if (window.AiraApi && await window.AiraApi.enabled()) {
-        const r = await window.AiraApi.chat([{ role: "user", content:
-          "Write 4 short English image prompts for 4 consecutive scenes of one short video about: " + idea +
-          "\nDescribe the main character the same way in every line. One prompt per line, nothing else." }]);
-        const lines = String(r.text || "").split("\n").map(function (l) { return l.replace(/^[\s\d.)*-]+/, "").trim(); })
-          .filter(function (l) { return l.length > 10; });
-        if (lines.length >= 3) return lines.slice(0, 4);
-      }
-    } catch (e) { /* neeche wala tareeka */ }
-    return SHOTS.map(function (shot) { return idea + ", " + shot; });
+    const reply = await window.AiraStudio.ask(window.AiraStudio.RULE +
+      "Write 4 English image prompts for 4 consecutive scenes of one short video about this idea: " + idea +
+      "\nStart every prompt with the same detailed description of the main subject and place. " +
+      "Only the action and camera angle change. One prompt per line, nothing else.");
+    const lines = reply.split("\n").map(function (l) { return l.replace(/^[\s\d.)*-]+/, "").trim(); })
+      .filter(function (l) { return l.length > 25; });
+    if (!lines.length) throw "Scenes nahi ban paye. Dobara try karo.";
+    // Poore 4 na mile to pehle wale scene ke alag camera angle
+    return SHOTS.map(function (shot, i) { return lines[i] || lines[0] + ", " + shot; });
   }
 
   const load = function (base64) {
@@ -161,6 +159,9 @@
           status.textContent = "Scenes soch rahi hoon...";
           const prompts = await scenes(job.idea);
           const look = window.AiraStudio.look(job.style);
+          // Kya ban raha hai, wo pehle hi dikhao
+          const plan = el("p", "studio-plan", "Scene: " + prompts[0].slice(0, 140));
+          box.insertBefore(plan, status);
           const made = [];
           for (let i = 0; i < prompts.length; i++) {
             status.textContent = "Photo " + (i + 1) + " / " + prompts.length + " ban rahi hai...";

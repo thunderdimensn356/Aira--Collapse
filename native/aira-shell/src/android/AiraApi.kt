@@ -156,6 +156,29 @@ class AiraApi(context: Context) {
         return JSONObject().put("image", image)
     }
 
+    // Hinglish idea ko English prompt banane ke liye (FLUX Hindi nahi samajhta)
+    fun cfText(prompt: String): JSONObject {
+        if (cfReady() != "yes") throw Exception("Pehle AIRA Studio mein Cloudflare keys daalo.")
+        val base = "https://api.cloudflare.com/client/v4/accounts/" + prefs.getString("cf.account", "") + "/ai/run/"
+        var why = ""
+        for (model in listOf("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct")) {
+            val body = JSONObject().put("max_tokens", 500).put("messages",
+                JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+            val (code, text) = request(base + model, key("cf"), body)
+            if (code == 200) {
+                val result = JSONObject(text).optJSONObject("result")
+                var out = result?.optString("response") ?: ""
+                if (out.isBlank()) {
+                    out = result?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content") ?: ""
+                }
+                if (out.isNotBlank()) return JSONObject().put("text", out)
+            }
+            why = "HTTP $code"
+            if (code == 401 || code == 403 || code == 429) break
+        }
+        throw Exception("Cloudflare text model se jawab nahi mila ($why)")
+    }
+
     // Photo / video sirf Gemini ke apne endpoint par
     fun look(question: String, files: JSONArray): JSONObject {
         val key = key("gemini")
