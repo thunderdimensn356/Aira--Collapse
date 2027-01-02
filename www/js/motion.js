@@ -36,7 +36,7 @@
     const found = styles.find(function (s) { return s[1].test(text); });
     const idea = text.replace(/\b(video|motion|animation|reel|short|banao|banado|banaiye|bana do|bana|generate|create|vertical|horizontal|wide|landscape|ek|an?|ki|ka|ke|mujhe|please|aira|style|wala|wali|toon|cartoon(istic)?|anime|real(istic)?|fusion|mix|sketch)\b|9:16|16:9|वीडियो|बनाओ|:/gi, " ")
       .replace(/\s+/g, " ").trim();
-    return { idea: idea, style: found ? found[0] : "fusion", size: size };
+    return { idea: idea, style: found ? found[0] : "fusion", size: size, asked: !!found };
   }
 
   async function scenes(idea) {

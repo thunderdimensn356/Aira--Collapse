@@ -51,7 +51,7 @@
       .replace(/\b(image|photo|pic|picture|tasveer)s?\b|फोटो|तस्वीर/gi, " ");
     found.forEach(function (s) { if (s[0] !== "logo") idea = idea.replace(new RegExp(s[1].source, "gi"), " "); });
     idea = idea.replace(/\b(ek|an?|ki|ka|ke|mujhe|please|plz|aira|style|wali|wala|of|me|mein)\b/gi, " ").replace(/\s+/g, " ").trim();
-    return { style: found.length ? found[0][0] : "fusion", idea: idea };
+    return { style: found.length ? found[0][0] : "fusion", idea: idea, asked: found.length > 0 };
   }
 
   const RULE = "The idea may be written in Hindi or Hinglish (romanised Hindi), for example lomdi = fox, barf = snow, " +

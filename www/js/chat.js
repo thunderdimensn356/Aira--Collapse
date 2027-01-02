@@ -494,6 +494,72 @@
       scrollBottom();
     }
 
+    // Photo/video mein style ya vishay na bataya ho to pehle poochho
+    const LOOKS = [["toon", "Toon", /\b(toon|cartoon(istic)?)\b/i], ["real", "Realistic", /\b(real(istic)?|asli)\b/i],
+      ["fusion", "Fusion", /\b(fusion|mix)\b/i], ["anime", "Anime", /\banime\b/i],
+      ["render", "3D", /\b3 ?d\b/i], ["sketch", "Sketch", /\bsketch\b/i]];
+    let waitingJob = null;
+
+    function ask(question) {
+      const target = addAIMessage();
+      target.textContent = question;
+      scrollBottom();
+      return target;
+    }
+
+    function makeMedia(job) {
+      if (!job.idea) {
+        waitingJob = job;
+        ask("What should the " + job.kind + " show?");
+        return;
+      }
+      if (!job.asked) {
+        waitingJob = job;
+        const target = ask("Which style for \"" + job.idea + "\"?");
+        window.AiraFormatter.renderActions(target, LOOKS.map(function (look) {
+          return [look[1], function () {
+            if (busy) return;
+            waitingJob = job; // purane button bhi sahi kaam karein
+            input.value = look[1];
+            sendMessage();
+          }];
+        }));
+        scrollBottom();
+        return;
+      }
+      const target = ask((job.kind === "video" ? "AIRA Motion: " : "Creating: ") + job.idea);
+      if (job.kind === "video") window.AiraMotion.generate(target.parentNode, job);
+      else window.AiraStudio.generate(target.parentNode, job.style, job.idea);
+      scrollBottom();
+    }
+
+    // Pichhle sawal ka jawab ho to true
+    function mediaReply(value, typing) {
+      const job = waitingJob;
+      waitingJob = null;
+      if (!job) return false;
+      const said = value.trim().replace(/[.!?]+$/, "");
+      if (/^(cancel|no|nahi|rehne do|stop|ruko)$/i.test(said)) {
+        typing.remove();
+        ask("Okay, cancelled.");
+        return true;
+      }
+      const look = LOOKS.find(function (l) { return l[2].test(said); });
+      if (!job.idea) {
+        job.idea = said.replace(look ? look[2] : /$^/, " ").replace(/\b(wala|wali|style|version)\b/gi, " ").replace(/\s+/g, " ").trim();
+      } else {
+        // Style ki jagah koi aur baat ho to use normal message maano
+        if (!look || said.split(/\s+/).length > 4) return false;
+      }
+      if (look) {
+        job.style = look[0];
+        job.asked = true;
+      }
+      typing.remove();
+      makeMedia(job);
+      return true;
+    }
+
     async function webCommands(value, typing) {
       const steps = termuxSteps(value);
       if (steps) {
@@ -513,32 +579,16 @@
       const say = function (text) { if (status) status.textContent = "AIRA · " + text; };
 
       const clip = window.AiraMotion && window.AiraMotion.parse(value);
-      if (clip) {
+      const art = !clip && window.AiraStudio && window.AiraStudio.parse(value.replace(/:/g, " "));
+      if (clip || art) {
         typing.remove();
-        if (!clip.idea) {
-          window.AiraStudio.open();
-          return true;
-        }
-        const target = addAIMessage();
-        target.textContent = "AIRA Motion: " + clip.idea;
-        window.AiraMotion.generate(target.parentNode, clip);
-        scrollBottom();
+        const job = clip || art;
+        job.kind = clip ? "video" : "image";
+        waitingJob = null;
+        makeMedia(job);
         return true;
       }
-
-      const art = window.AiraStudio && window.AiraStudio.parse(value.replace(/:/g, " "));
-      if (art) {
-        typing.remove();
-        if (!art.idea) {
-          window.AiraStudio.open();
-          return true;
-        }
-        const target = addAIMessage();
-        target.textContent = "Bana rahi hoon: " + art.idea;
-        window.AiraStudio.generate(target.parentNode, art.style, art.idea);
-        scrollBottom();
-        return true;
-      }
+      if (mediaReply(value, typing)) return true;
 
       if (window.AiraAttachments && window.AiraAttachments.wantsAttachment(value)) {
         say("FILE BANA RAHI HOON");
